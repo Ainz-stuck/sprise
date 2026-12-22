@@ -26,62 +26,6 @@ export default function ScrollableMessage({
           className="pointer-events-none absolute inset-2.5 sm:inset-3.5 z-20 rounded-[2px] border border-[#D6C8B0]/85"
         />
 
-        {/* Delicate pressed botanical sunflower & eucalyptus line sketch in the corner */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 180 220"
-          fill="none"
-          className="pointer-events-none absolute -right-4 bottom-6 z-0 h-52 w-44 text-[#7A5E3E] opacity-[0.13]"
-        >
-          <path
-            d="M116 212 C110 162 118 118 106 68"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-          <path
-            d="M112 154 C84 148 70 132 62 112 C84 112 104 126 112 154 Z"
-            stroke="currentColor"
-            strokeWidth="1.3"
-          />
-          <path
-            d="M112 136 C136 126 150 110 156 90 C134 94 118 112 112 136 Z"
-            stroke="currentColor"
-            strokeWidth="1.3"
-          />
-          <circle cx="104" cy="54" r="14" stroke="currentColor" strokeWidth="1.4" />
-          <circle cx="104" cy="54" r="7" stroke="currentColor" strokeWidth="1" strokeDasharray="2 3" />
-          {Array.from({ length: 14 }, (_, i) => {
-            const a = (i / 14) * Math.PI * 2;
-            const x1 = 104 + Math.cos(a) * 15;
-            const y1 = 54 + Math.sin(a) * 15;
-            const x2 = 104 + Math.cos(a) * 34;
-            const y2 = 54 + Math.sin(a) * 34;
-            const cx1 = 104 + Math.cos(a - 0.18) * 26;
-            const cy1 = 54 + Math.sin(a - 0.18) * 26;
-            const cx2 = 104 + Math.cos(a + 0.18) * 26;
-            const cy2 = 54 + Math.sin(a + 0.18) * 26;
-            return (
-              <path
-                key={i}
-                d={`M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx1.toFixed(1)} ${cy1.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)} Q ${cx2.toFixed(1)} ${cy2.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`}
-                stroke="currentColor"
-                strokeWidth="1.1"
-              />
-            );
-          })}
-          {/* Fine eucalyptus side sprig */}
-          <path
-            d="M114 176 C88 164 66 156 38 158"
-            stroke="currentColor"
-            strokeWidth="1.1"
-            strokeLinecap="round"
-          />
-          <ellipse cx="64" cy="150" rx="9" ry="6" transform="rotate(-24 64 150)" stroke="currentColor" strokeWidth="1.1" />
-          <ellipse cx="48" cy="166" rx="8" ry="5.5" transform="rotate(18 48 166)" stroke="currentColor" strokeWidth="1.1" />
-          <ellipse cx="82" cy="168" rx="9" ry="6" transform="rotate(24 82 168)" stroke="currentColor" strokeWidth="1.1" />
-        </svg>
-
         <header className="relative z-10 flex items-start justify-between gap-4 border-b border-[#D6C8B0] px-7 pt-9 pb-5 sm:px-11 sm:pt-10 sm:pb-6 lg:px-12">
           <div className="min-w-0">
             <p
