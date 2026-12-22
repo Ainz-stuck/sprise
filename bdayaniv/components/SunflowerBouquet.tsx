@@ -1,6 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  createButterflies,
+  drawButterfly,
+  drawTapPollen,
+  inviteButterflyTo,
+  nudgeNearPointer,
+  stepButterflies,
+  type Butterfly,
+  type PerchTarget,
+  type TapPollen,
+} from "@/components/bouquet/butterflies";
 
 const subscribeReducedMotion = (onChange: () => void) => {
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -17,12 +28,12 @@ interface SunflowerBouquetProps {
 
 interface BloomSpec {
   id: number;
-  x: number; // normalized [-0.45..0.45]
-  y: number; // normalized [-0.45..0.15]
-  z: number; // depth for sorting (smaller = further back)
+  x: number;
+  y: number;
+  z: number;
   radius: number;
-  tiltX: number; // horizontal foreshortening
-  tiltY: number; // vertical foreshortening
+  tiltX: number;
+  tiltY: number;
   rotOffset: number;
   petalCount: number;
   phase: number;
@@ -30,12 +41,44 @@ interface BloomSpec {
   bloomDelay: number;
 }
 
+interface BudSpec {
+  x: number;
+  y: number;
+  angle: number;
+  size: number;
+  phase: number;
+  stemBend: number;
+  delay: number;
+}
+
 interface LeafSpec {
   attachT: number;
   angle: number;
   size: number;
   stemIdx: number;
-  depth: number;
+  depth: 0 | 1;
+}
+
+interface EucalyptusSpec {
+  baseX: number;
+  baseY: number;
+  tipX: number;
+  tipY: number;
+  ctrlX: number;
+  ctrlY: number;
+  pairs: number;
+  leafSize: number;
+  phase: number;
+}
+
+interface BabysBreathSpec {
+  baseX: number;
+  baseY: number;
+  tipX: number;
+  tipY: number;
+  spread: number;
+  seed: number;
+  depth: 0 | 1;
 }
 
 interface PollenMote {
@@ -50,40 +93,66 @@ interface PollenMote {
 
 const GOLDEN_ANGLE = 2.399963229728653;
 
-// Back-to-front depth order so blooms overlap naturally in 3D space.
+// 9 lush sunflowers arranged in a realistic asymmetric florist dome (back-to-front depth order)
 const BLOOMS: BloomSpec[] = [
-  { id: 0, x: -0.17, y: -0.34, z: 0.1, radius: 0.118, tiltX: -0.22, tiltY: -0.15, rotOffset: 0.3, petalCount: 20, phase: 0.6, stemBend: -0.07, bloomDelay: 0.25 },
-  { id: 1, x: 0.16, y: -0.33, z: 0.15, radius: 0.115, tiltX: 0.24, tiltY: -0.14, rotOffset: 1.1, petalCount: 20, phase: 1.8, stemBend: 0.08, bloomDelay: 0.32 },
-  { id: 2, x: 0.01, y: -0.38, z: 0.22, radius: 0.128, tiltX: 0.02, tiltY: -0.18, rotOffset: 2.0, petalCount: 22, phase: 2.9, stemBend: 0.01, bloomDelay: 0.18 },
-  { id: 3, x: -0.25, y: -0.16, z: 0.45, radius: 0.125, tiltX: -0.32, tiltY: 0.05, rotOffset: 0.8, petalCount: 22, phase: 3.7, stemBend: -0.11, bloomDelay: 0.42 },
-  { id: 4, x: 0.25, y: -0.15, z: 0.48, radius: 0.126, tiltX: 0.3, tiltY: 0.06, rotOffset: 1.7, petalCount: 22, phase: 4.5, stemBend: 0.11, bloomDelay: 0.48 },
-  { id: 5, x: -0.11, y: -0.08, z: 0.72, radius: 0.132, tiltX: -0.14, tiltY: 0.12, rotOffset: 2.5, petalCount: 24, phase: 5.2, stemBend: -0.05, bloomDelay: 0.35 },
-  { id: 6, x: 0.06, y: -0.18, z: 1.0, radius: 0.152, tiltX: 0.05, tiltY: 0.04, rotOffset: 0.15, petalCount: 26, phase: 0.1, stemBend: 0.02, bloomDelay: 0.1 },
+  { id: 0, x: -0.18, y: -0.32, z: 0.14, radius: 0.088, tiltX: -0.34, tiltY: -0.22, rotOffset: 0.3, petalCount: 22, phase: 0.5, stemBend: -0.07, bloomDelay: 0.22 },
+  { id: 1, x: 0.02, y: -0.35, z: 0.18, radius: 0.095, tiltX: 0.05, tiltY: -0.24, rotOffset: 1.9, petalCount: 24, phase: 1.6, stemBend: 0.02, bloomDelay: 0.15 },
+  { id: 2, x: 0.19, y: -0.31, z: 0.22, radius: 0.088, tiltX: 0.36, tiltY: -0.2, rotOffset: 1.1, petalCount: 22, phase: 2.7, stemBend: 0.08, bloomDelay: 0.28 },
+  { id: 3, x: -0.25, y: -0.15, z: 0.42, radius: 0.098, tiltX: -0.38, tiltY: 0.04, rotOffset: 0.7, petalCount: 24, phase: 3.4, stemBend: -0.1, bloomDelay: 0.36 },
+  { id: 4, x: 0.26, y: -0.14, z: 0.45, radius: 0.096, tiltX: 0.38, tiltY: 0.06, rotOffset: 2.3, petalCount: 24, phase: 4.3, stemBend: 0.1, bloomDelay: 0.42 },
+  { id: 5, x: -0.09, y: -0.22, z: 0.56, radius: 0.104, tiltX: -0.16, tiltY: -0.06, rotOffset: 1.5, petalCount: 25, phase: 5.1, stemBend: -0.04, bloomDelay: 0.25 },
+  { id: 6, x: -0.14, y: -0.02, z: 0.76, radius: 0.102, tiltX: -0.22, tiltY: 0.16, rotOffset: 2.8, petalCount: 24, phase: 0.9, stemBend: -0.06, bloomDelay: 0.45 },
+  { id: 7, x: 0.16, y: -0.01, z: 0.8, radius: 0.102, tiltX: 0.24, tiltY: 0.16, rotOffset: 0.5, petalCount: 24, phase: 2.1, stemBend: 0.06, bloomDelay: 0.48 },
+  { id: 8, x: 0.02, y: -0.11, z: 1.0, radius: 0.122, tiltX: 0.04, tiltY: 0.04, rotOffset: 0.15, petalCount: 28, phase: 0.1, stemBend: 0.01, bloomDelay: 0.08 },
+];
+
+// 2 half-open sunflower buds peeking gracefully from the outer shoulders
+const BUDS: BudSpec[] = [
+  { x: -0.32, y: -0.26, angle: -0.62, size: 0.056, phase: 1.4, stemBend: -0.12, delay: 0.52 },
+  { x: 0.33, y: -0.22, angle: 0.68, size: 0.054, phase: 3.9, stemBend: 0.13, delay: 0.56 },
 ];
 
 const LEAVES: LeafSpec[] = [
-  { attachT: 0.46, angle: -2.35, size: 0.175, stemIdx: 3, depth: 0 },
-  { attachT: 0.48, angle: -0.78, size: 0.175, stemIdx: 4, depth: 0 },
-  { attachT: 0.68, angle: -2.65, size: 0.155, stemIdx: 0, depth: 0 },
-  { attachT: 0.66, angle: -0.5, size: 0.155, stemIdx: 1, depth: 0 },
-  { attachT: 0.3, angle: -2.15, size: 0.145, stemIdx: 5, depth: 1 },
-  { attachT: 0.32, angle: -0.95, size: 0.145, stemIdx: 6, depth: 1 },
+  { attachT: 0.55, angle: -2.42, size: 0.155, stemIdx: 3, depth: 0 },
+  { attachT: 0.56, angle: -0.72, size: 0.155, stemIdx: 4, depth: 0 },
+  { attachT: 0.68, angle: -2.72, size: 0.14, stemIdx: 0, depth: 0 },
+  { attachT: 0.66, angle: -0.45, size: 0.14, stemIdx: 2, depth: 0 },
+  { attachT: 0.44, angle: -2.05, size: 0.135, stemIdx: 6, depth: 1 },
+  { attachT: 0.46, angle: -1.08, size: 0.135, stemIdx: 7, depth: 1 },
 ];
 
-// Deterministic pseudo-random helper so petals and pollen never shimmer between frames.
+// Powdery sage silver-dollar eucalyptus branches framing the bouquet silhouette
+const EUCALYPTUS: EucalyptusSpec[] = [
+  { baseX: -0.05, baseY: 0.08, ctrlX: -0.26, ctrlY: -0.1, tipX: -0.38, tipY: -0.35, pairs: 6, leafSize: 0.036, phase: 0.8 },
+  { baseX: 0.05, baseY: 0.08, ctrlX: 0.27, ctrlY: -0.09, tipX: 0.39, tipY: -0.34, pairs: 6, leafSize: 0.036, phase: 2.3 },
+  { baseX: -0.02, baseY: 0.04, ctrlX: -0.16, ctrlY: -0.25, tipX: -0.24, tipY: -0.43, pairs: 5, leafSize: 0.032, phase: 4.1 },
+  { baseX: 0.03, baseY: 0.04, ctrlX: 0.18, ctrlY: -0.24, tipX: 0.27, tipY: -0.42, pairs: 5, leafSize: 0.032, phase: 5.2 },
+];
+
+// Airy gypsophila (baby's breath) sprays tucked between blooms and around the edge
+const BABYS_BREATH: BabysBreathSpec[] = [
+  { baseX: -0.12, baseY: -0.06, tipX: -0.31, tipY: -0.37, spread: 0.075, seed: 11, depth: 0 },
+  { baseX: 0.13, baseY: -0.06, tipX: 0.32, tipY: -0.36, spread: 0.075, seed: 23, depth: 0 },
+  { baseX: 0.0, baseY: -0.12, tipX: -0.08, tipY: -0.43, spread: 0.065, seed: 37, depth: 0 },
+  { baseX: 0.02, baseY: -0.12, tipX: 0.12, tipY: -0.42, spread: 0.065, seed: 53, depth: 0 },
+  { baseX: -0.08, baseY: 0.02, tipX: -0.25, tipY: -0.03, spread: 0.055, seed: 71, depth: 1 },
+  { baseX: 0.09, baseY: 0.02, tipX: 0.26, tipY: -0.02, spread: 0.055, seed: 89, depth: 1 },
+];
+
+// Deterministic pseudo-random helper so petals, florets, and pollen never shimmer between frames.
 function seeded(n: number): number {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
 }
 
-const POLLEN: PollenMote[] = Array.from({ length: 24 }, (_, i) => ({
-  x: (seeded(i * 3 + 1) - 0.5) * 0.92,
-  y: seeded(i * 3 + 2) * 1.1 - 0.55,
-  size: 1.2 + seeded(i * 3 + 3) * 2.4,
-  speed: 0.012 + seeded(i * 7 + 1) * 0.018,
-  drift: 0.015 + seeded(i * 7 + 2) * 0.025,
+const POLLEN: PollenMote[] = Array.from({ length: 22 }, (_, i) => ({
+  x: (seeded(i * 3 + 1) - 0.5) * 0.9,
+  y: seeded(i * 3 + 2) * 1.05 - 0.52,
+  size: 1.1 + seeded(i * 3 + 3) * 2.2,
+  speed: 0.011 + seeded(i * 7 + 1) * 0.016,
+  drift: 0.014 + seeded(i * 7 + 2) * 0.022,
   phase: seeded(i * 7 + 3) * Math.PI * 2,
-  alpha: 0.18 + seeded(i * 7 + 4) * 0.42,
+  alpha: 0.16 + seeded(i * 7 + 4) * 0.36,
 }));
 
 function easeOutCubic(t: number): number {
@@ -115,6 +184,22 @@ function cubicBezierPoint(
   return [x, y];
 }
 
+function quadBezierPoint(
+  p0x: number,
+  p0y: number,
+  p1x: number,
+  p1y: number,
+  p2x: number,
+  p2y: number,
+  t: number
+): [number, number] {
+  const u = 1 - t;
+  return [
+    u * u * p0x + 2 * u * t * p1x + t * t * p2x,
+    u * u * p0y + 2 * u * t * p1y + t * t * p2y,
+  ];
+}
+
 export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -129,7 +214,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
   const startedRef = useRef(started);
   const pausedRef = useRef(isPaused);
   const reducedMotionRef = useRef(prefersReducedMotion);
-  const elapsedRef = useRef(prefersReducedMotion ? 4.2 : 0);
+  const elapsedRef = useRef(prefersReducedMotion ? 4.4 : 0);
   const pointerTargetRef = useRef({ x: 0, y: 0 });
   const pointerCurrentRef = useRef({ x: 0, y: 0 });
   const syncLoopRef = useRef<(() => void) | null>(null);
@@ -143,7 +228,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
   useEffect(() => {
     reducedMotionRef.current = prefersReducedMotion;
     if (prefersReducedMotion) {
-      elapsedRef.current = Math.max(elapsedRef.current, 4.2);
+      elapsedRef.current = Math.max(elapsedRef.current, 4.4);
     }
     syncLoopRef.current?.();
   }, [prefersReducedMotion]);
@@ -160,6 +245,17 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     const headCache = new Map<number, { canvas: HTMLCanvasElement; size: number }>();
+
+    const initialPerches: PerchTarget[] = BLOOMS.map((b) => ({
+      id: b.id,
+      x: b.x,
+      y: b.y,
+      z: b.z,
+      radius: b.radius,
+    }));
+    const livePerches: PerchTarget[] = initialPerches.map((p) => ({ ...p }));
+    const butterflies: Butterfly[] = createButterflies(initialPerches, reducedMotionRef.current);
+    const tapPollen: TapPollen[] = [];
 
     const resize = () => {
       width = container.clientWidth;
@@ -179,24 +275,358 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
     });
     ro.observe(container);
 
+    const getBouquetMetrics = () => {
+      const unit = Math.min(width * 0.92, height * 0.92);
+      return { unit, cx: width * 0.5, cy: height * 0.52 };
+    };
+
     const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     const onPointerMove = (e: PointerEvent) => {
       if (!finePointer) return;
       const rect = container.getBoundingClientRect();
-      const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
-      const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const nx = (px / Math.max(1, rect.width) - 0.5) * 2;
+      const ny = (py / Math.max(1, rect.height) - 0.5) * 2;
       pointerTargetRef.current = {
         x: Math.max(-1, Math.min(1, nx)),
         y: Math.max(-1, Math.min(1, ny)),
       };
+      if (startedRef.current && !pausedRef.current) {
+        const { unit, cx, cy } = getBouquetMetrics();
+        nudgeNearPointer(butterflies, livePerches, (px - cx) / Math.max(1, unit), (py - cy) / Math.max(1, unit));
+      }
     };
 
     const onPointerLeave = () => {
       pointerTargetRef.current = { x: 0, y: 0 };
     };
 
+    const onPointerDown = (e: PointerEvent) => {
+      if (!startedRef.current || pausedRef.current) return;
+      // Ignore clicks on the Pause/Play motion button
+      if ((e.target as HTMLElement).closest("button")) return;
+      const rect = container.getBoundingClientRect();
+      const { unit, cx, cy } = getBouquetMetrics();
+      const bx = (e.clientX - rect.left - cx) / Math.max(1, unit);
+      const by = (e.clientY - rect.top - cy) / Math.max(1, unit);
+      inviteButterflyTo(butterflies, tapPollen, livePerches, bx, by, elapsedRef.current);
+    };
+
     container.addEventListener("pointermove", onPointerMove, { passive: true });
     container.addEventListener("pointerleave", onPointerLeave, { passive: true });
+    container.addEventListener("pointerdown", onPointerDown, { passive: true });
+
+    // Layer 1: Multi-sheet folded kraft paper fan + pleated warm cream tissue collar behind blooms
+    const drawBackWrap = (cx: number, cy: number, unit: number, progress: number) => {
+      if (progress <= 0.01) return;
+      const knotY = cy + unit * 0.2;
+      const s = 0.86 + 0.14 * progress;
+
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, progress * 1.35);
+      ctx.translate(cx, knotY);
+      ctx.scale(s, s);
+      ctx.translate(-cx, -knotY);
+
+      // Three layered folded matte kraft florist sheets fanned behind the bouquet
+      const sheets = [
+        {
+          pts: [
+            [-0.1, 0.22],
+            [-0.36, -0.16],
+            [-0.27, -0.43],
+            [-0.02, -0.35],
+            [0.06, 0.22],
+          ],
+          c0: "#785A3E",
+          c1: "#4B3624",
+          c2: "#2C1E14",
+        },
+        {
+          pts: [
+            [-0.06, 0.22],
+            [0.02, -0.35],
+            [0.28, -0.42],
+            [0.37, -0.15],
+            [0.1, 0.22],
+          ],
+          c0: "#72553B",
+          c1: "#473322",
+          c2: "#2A1C12",
+        },
+        {
+          pts: [
+            [-0.08, 0.2],
+            [-0.2, -0.36],
+            [0.01, -0.45],
+            [0.2, -0.36],
+            [0.08, 0.2],
+          ],
+          c0: "#856547",
+          c1: "#58402B",
+          c2: "#332418",
+        },
+      ];
+
+      for (const sh of sheets) {
+        const grad = ctx.createLinearGradient(cx - unit * 0.2, cy - unit * 0.44, cx + unit * 0.12, knotY);
+        grad.addColorStop(0, sh.c0);
+        grad.addColorStop(0.58, sh.c1);
+        grad.addColorStop(1, sh.c2);
+
+        ctx.beginPath();
+        sh.pts.forEach(([px, py], i) => {
+          const x = cx + px * unit;
+          const y = cy + py * unit;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Crisp matte paper edge catch-light
+        ctx.strokeStyle = "rgba(235, 206, 168, 0.22)";
+        ctx.lineWidth = Math.max(1, unit * 0.0024);
+        ctx.stroke();
+      }
+
+      // Softly pleated ivory tissue lining peeking inside the kraft paper collar
+      const tissueGrad = ctx.createRadialGradient(
+        cx,
+        cy - unit * 0.2,
+        unit * 0.06,
+        cx,
+        cy - unit * 0.12,
+        unit * 0.36
+      );
+      tissueGrad.addColorStop(0, "#E5DBC8");
+      tissueGrad.addColorStop(0.55, "#BEB29B");
+      tissueGrad.addColorStop(1, "#6E6350");
+
+      ctx.beginPath();
+      ctx.moveTo(cx - unit * 0.09, knotY);
+      ctx.quadraticCurveTo(cx - unit * 0.29, cy - unit * 0.08, cx - unit * 0.25, cy - unit * 0.32);
+      ctx.quadraticCurveTo(cx - unit * 0.14, cy - unit * 0.4, cx - unit * 0.02, cy - unit * 0.37);
+      ctx.quadraticCurveTo(cx + unit * 0.13, cy - unit * 0.41, cx + unit * 0.25, cy - unit * 0.31);
+      ctx.quadraticCurveTo(cx + unit * 0.29, cy - unit * 0.08, cx + unit * 0.09, knotY);
+      ctx.closePath();
+      ctx.fillStyle = tissueGrad;
+      ctx.globalAlpha *= 0.88;
+      ctx.fill();
+
+      // Delicate tissue pleat fold shadows radiating from the pinched waist
+      ctx.strokeStyle = "rgba(74, 58, 40, 0.26)";
+      ctx.lineWidth = Math.max(0.8, unit * 0.002);
+      for (let p = -3; p <= 3; p++) {
+        ctx.beginPath();
+        ctx.moveTo(cx + p * unit * 0.015, knotY - unit * 0.04);
+        ctx.quadraticCurveTo(
+          cx + p * unit * 0.055,
+          cy - unit * 0.12,
+          cx + p * unit * 0.075,
+          cy - unit * 0.33
+        );
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    };
+
+    // Layer 6: Front overlapping diagonal kraft paper collar + gathered bottom cone
+    const drawFrontWrap = (cx: number, cy: number, unit: number, progress: number) => {
+      if (progress <= 0.01) return;
+      const knotY = cy + unit * 0.2;
+      const skirtBottom = cy + unit * 0.36;
+
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, progress * 1.4);
+
+      // Gathered kraft paper skirt below the bow waist
+      const skirtGrad = ctx.createLinearGradient(cx - unit * 0.09, knotY, cx + unit * 0.09, skirtBottom);
+      skirtGrad.addColorStop(0, "#463322");
+      skirtGrad.addColorStop(0.5, "#694F37");
+      skirtGrad.addColorStop(1, "#3A291B");
+
+      ctx.beginPath();
+      ctx.moveTo(cx - unit * 0.048, knotY - unit * 0.01);
+      ctx.lineTo(cx - unit * 0.095, skirtBottom);
+      ctx.quadraticCurveTo(cx, skirtBottom + unit * 0.028, cx + unit * 0.095, skirtBottom);
+      ctx.lineTo(cx + unit * 0.048, knotY - unit * 0.01);
+      ctx.closePath();
+      ctx.fillStyle = skirtGrad;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(232, 200, 160, 0.16)";
+      ctx.lineWidth = Math.max(0.9, unit * 0.002);
+      ctx.stroke();
+
+      // Left overlapping diagonal front wrap fold
+      const leftGrad = ctx.createLinearGradient(cx - unit * 0.24, cy + unit * 0.02, cx + unit * 0.04, knotY);
+      leftGrad.addColorStop(0, "#8B6A4B");
+      leftGrad.addColorStop(0.55, "#654B33");
+      leftGrad.addColorStop(1, "#3C2B1D");
+
+      ctx.beginPath();
+      ctx.moveTo(cx - unit * 0.24, cy - unit * 0.01);
+      ctx.quadraticCurveTo(cx - unit * 0.08, cy + unit * 0.07, cx + unit * 0.045, knotY);
+      ctx.lineTo(cx - unit * 0.055, knotY + unit * 0.015);
+      ctx.quadraticCurveTo(cx - unit * 0.18, cy + unit * 0.11, cx - unit * 0.24, cy - unit * 0.01);
+      ctx.closePath();
+      ctx.fillStyle = leftGrad;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(244, 218, 182, 0.28)";
+      ctx.lineWidth = Math.max(1, unit * 0.0024);
+      ctx.stroke();
+
+      // Right overlapping diagonal front wrap fold (tucked slightly in front of left)
+      const rightGrad = ctx.createLinearGradient(cx + unit * 0.24, cy, cx - unit * 0.04, knotY);
+      rightGrad.addColorStop(0, "#947353");
+      rightGrad.addColorStop(0.5, "#6E533A");
+      rightGrad.addColorStop(1, "#412E1E");
+
+      ctx.beginPath();
+      ctx.moveTo(cx + unit * 0.24, cy);
+      ctx.quadraticCurveTo(cx + unit * 0.08, cy + unit * 0.085, cx - unit * 0.042, knotY);
+      ctx.lineTo(cx + unit * 0.055, knotY + unit * 0.015);
+      ctx.quadraticCurveTo(cx + unit * 0.18, cy + unit * 0.12, cx + unit * 0.24, cy);
+      ctx.closePath();
+      ctx.fillStyle = rightGrad;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(244, 218, 182, 0.3)";
+      ctx.lineWidth = Math.max(1, unit * 0.0024);
+      ctx.stroke();
+
+      // Soft cream tissue edge peeking right above the V-fold
+      ctx.beginPath();
+      ctx.moveTo(cx - unit * 0.22, cy - unit * 0.015);
+      ctx.quadraticCurveTo(cx, cy + unit * 0.095, cx + unit * 0.22, cy - unit * 0.005);
+      ctx.strokeStyle = "rgba(232, 222, 202, 0.34)";
+      ctx.lineWidth = Math.max(1.4, unit * 0.0036);
+      ctx.stroke();
+
+      ctx.restore();
+    };
+
+    // Powdery sage-blue silver-dollar eucalyptus branch
+    const drawEucalyptusSprig = (
+      spec: EucalyptusSpec,
+      cx: number,
+      cy: number,
+      unit: number,
+      growth: number,
+      t: number
+    ) => {
+      if (growth <= 0.01) return;
+      const sway = Math.sin(t * 0.95 + spec.phase) * unit * 0.01;
+      const p0x = cx + spec.baseX * unit;
+      const p0y = cy + spec.baseY * unit;
+      const p1x = cx + spec.ctrlX * unit + sway * 0.4;
+      const p1y = cy + spec.ctrlY * unit;
+      const p2x = cx + spec.tipX * unit + sway;
+      const p2y = cy + spec.tipY * unit;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(p0x, p0y);
+      const segs = 12;
+      for (let i = 1; i <= segs; i++) {
+        const u = (i / segs) * growth;
+        const [qx, qy] = quadBezierPoint(p0x, p0y, p1x, p1y, p2x, p2y, u);
+        ctx.lineTo(qx, qy);
+      }
+      ctx.strokeStyle = "#486353";
+      ctx.lineWidth = Math.max(1.3, unit * 0.0042);
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      for (let p = 1; p <= spec.pairs; p++) {
+        const u = (p / (spec.pairs + 0.5)) * growth;
+        if (u < 0.18) continue;
+        const [lx, ly] = quadBezierPoint(p0x, p0y, p1x, p1y, p2x, p2y, u);
+        const [nx, ny] = quadBezierPoint(p0x, p0y, p1x, p1y, p2x, p2y, Math.min(1, u + 0.04));
+        const tangent = Math.atan2(ny - ly, nx - lx);
+        const taper = 1 - (p / spec.pairs) * 0.42;
+        const lr = spec.leafSize * unit * taper * easeOutCubic(growth);
+
+        for (const side of [-1, 1] as const) {
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(tangent + side * 0.92);
+
+          const grad = ctx.createRadialGradient(lr * 0.45, -lr * 0.15, lr * 0.08, lr * 0.5, 0, lr);
+          grad.addColorStop(0, "#7CA08A");
+          grad.addColorStop(0.55, "#557663");
+          grad.addColorStop(1, "#334C3E");
+
+          ctx.beginPath();
+          ctx.ellipse(lr * 0.62, 0, lr * 0.62, lr * 0.48, 0, 0, Math.PI * 2);
+          ctx.fillStyle = grad;
+          ctx.fill();
+          ctx.strokeStyle = "rgba(186, 212, 196, 0.24)";
+          ctx.lineWidth = Math.max(0.6, lr * 0.045);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    };
+
+    // Airy baby's breath (gypsophila) sprays with tiny 5-petal cream starlets
+    const drawBabysBreath = (
+      spec: BabysBreathSpec,
+      cx: number,
+      cy: number,
+      unit: number,
+      growth: number,
+      t: number
+    ) => {
+      if (growth <= 0.02) return;
+      const sway = Math.sin(t * 1.15 + spec.seed) * unit * 0.008;
+      const bx = cx + spec.baseX * unit;
+      const by = cy + spec.baseY * unit;
+      const tx = cx + spec.tipX * unit + sway;
+      const ty = cy + spec.tipY * unit;
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(110, 134, 98, 0.58)";
+      ctx.lineWidth = Math.max(0.8, unit * 0.0022);
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.quadraticCurveTo((bx + tx) * 0.5, (by + ty) * 0.5 - unit * 0.03, tx, ty);
+      ctx.stroke();
+
+      const floretCount = 11;
+      for (let i = 0; i < floretCount; i++) {
+        const ang = seeded(spec.seed + i * 7) * Math.PI * 2;
+        const dist = (0.28 + seeded(spec.seed + i * 13) * 0.72) * spec.spread * unit * growth;
+        const fx = tx + Math.cos(ang) * dist;
+        const fy = ty + Math.sin(ang) * dist;
+
+        // Delicate twig to each starlet
+        ctx.beginPath();
+        ctx.moveTo(tx + (bx - tx) * 0.25, ty + (by - ty) * 0.25);
+        ctx.lineTo(fx, fy);
+        ctx.strokeStyle = "rgba(128, 150, 114, 0.4)";
+        ctx.lineWidth = Math.max(0.6, unit * 0.0016);
+        ctx.stroke();
+
+        // Tiny 5-petal warm cream starlet
+        const fr = Math.max(1.8, unit * (0.0065 + seeded(spec.seed + i * 19) * 0.0045)) * growth;
+        ctx.fillStyle = "rgba(248, 242, 228, 0.9)";
+        for (let p = 0; p < 5; p++) {
+          const pa = (p / 5) * Math.PI * 2 + i;
+          ctx.beginPath();
+          ctx.arc(fx + Math.cos(pa) * fr * 0.55, fy + Math.sin(pa) * fr * 0.55, fr * 0.52, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = "rgba(234, 194, 108, 0.85)";
+        ctx.beginPath();
+        ctx.arc(fx, fy, fr * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
 
     const drawLeaf = (
       x: number,
@@ -212,46 +642,95 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       ctx.rotate(angle);
       ctx.scale(scale, scale);
 
-      const w = len * 0.52;
+      const w = len * 0.54;
       const grad = ctx.createLinearGradient(0, -w * 0.6, len, w * 0.6);
-      const warmRim = lightX * 0.12;
-      grad.addColorStop(0, "#1D371C");
-      grad.addColorStop(0.55, warmRim > 0 ? "#355E2B" : "#2D5226");
-      grad.addColorStop(1, "#4F7E39");
+      grad.addColorStop(0, "#193318");
+      grad.addColorStop(0.52, lightX > 0 ? "#315B28" : "#294D23");
+      grad.addColorStop(1, "#4B7A37");
 
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(len * 0.2, -w * 1.12, len * 0.68, -w * 0.78, len, 0);
-      ctx.bezierCurveTo(len * 0.68, w * 0.78, len * 0.2, w * 1.12, 0, 0);
+      ctx.bezierCurveTo(len * 0.18, -w * 1.15, len * 0.68, -w * 0.8, len, 0);
+      ctx.bezierCurveTo(len * 0.68, w * 0.8, len * 0.18, w * 1.15, 0, 0);
       ctx.closePath();
       ctx.fillStyle = grad;
       ctx.fill();
 
-      ctx.strokeStyle = "rgba(182, 209, 134, 0.22)";
-      ctx.lineWidth = Math.max(1, len * 0.018);
+      ctx.strokeStyle = "rgba(182, 209, 134, 0.2)";
+      ctx.lineWidth = Math.max(0.9, len * 0.016);
       ctx.stroke();
 
-      // Central midrib and subtle veins
       ctx.beginPath();
       ctx.moveTo(len * 0.04, 0);
       ctx.quadraticCurveTo(len * 0.5, -len * 0.02, len * 0.92, 0);
-      ctx.strokeStyle = "rgba(176, 208, 128, 0.32)";
-      ctx.lineWidth = Math.max(1, len * 0.022);
+      ctx.strokeStyle = "rgba(176, 208, 128, 0.3)";
+      ctx.lineWidth = Math.max(0.9, len * 0.02);
       ctx.stroke();
 
       for (let v = 1; v <= 3; v++) {
-        const vt = v * 0.22;
-        const vx = len * vt;
+        const vx = len * v * 0.22;
         const vw = w * (0.48 - v * 0.08);
         ctx.beginPath();
         ctx.moveTo(vx, 0);
         ctx.quadraticCurveTo(vx + len * 0.1, -vw * 0.6, vx + len * 0.2, -vw);
         ctx.moveTo(vx, 0);
         ctx.quadraticCurveTo(vx + len * 0.1, vw * 0.6, vx + len * 0.2, vw);
-        ctx.strokeStyle = "rgba(176, 208, 128, 0.16)";
-        ctx.lineWidth = Math.max(0.8, len * 0.012);
+        ctx.strokeStyle = "rgba(176, 208, 128, 0.15)";
+        ctx.lineWidth = Math.max(0.7, len * 0.011);
         ctx.stroke();
       }
+      ctx.restore();
+    };
+
+    // Half-open sunflower bud nestled in pointed green calyx bracts
+    const drawSunflowerBud = (
+      x: number,
+      y: number,
+      angle: number,
+      size: number,
+      progress: number
+    ) => {
+      if (progress <= 0.01) return;
+      const s = size * (0.2 + 0.8 * progress);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      // Curled golden-amber tips peeking out of the calyx
+      for (let i = -2; i <= 2; i++) {
+        ctx.save();
+        ctx.rotate(i * 0.16);
+        const pg = ctx.createLinearGradient(0, -s * 0.15, 0, -s * 1.12);
+        pg.addColorStop(0, "#B85C0B");
+        pg.addColorStop(0.55, "#F2B12C");
+        pg.addColorStop(1, "#FFE388");
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.16, -s * 0.2);
+        ctx.quadraticCurveTo(0, -s * 1.25, s * 0.16, -s * 0.2);
+        ctx.closePath();
+        ctx.fillStyle = pg;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Cupped pointed green sepal bracts hugging the bud base
+      for (let i = -2; i <= 2; i++) {
+        ctx.save();
+        ctx.rotate(i * 0.28);
+        const sg = ctx.createLinearGradient(0, s * 0.25, 0, -s * 0.72);
+        sg.addColorStop(0, "#1E3B1D");
+        sg.addColorStop(0.6, "#345E2C");
+        sg.addColorStop(1, "#52813C");
+        ctx.beginPath();
+        ctx.moveTo(0, s * 0.22);
+        ctx.bezierCurveTo(-s * 0.26, -s * 0.08, -s * 0.18, -s * 0.46, 0, -s * 0.72);
+        ctx.bezierCurveTo(s * 0.18, -s * 0.46, s * 0.26, -s * 0.08, 0, s * 0.22);
+        ctx.closePath();
+        ctx.fillStyle = sg;
+        ctx.fill();
+        ctx.restore();
+      }
+
       ctx.restore();
     };
 
@@ -264,62 +743,83 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       lightY: number,
       duskWarmth: number
     ) => {
-      // Soft warm petal aura behind each bloom
-      const aura = target.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.45);
-      aura.addColorStop(0, `rgba(244, 186, 59, ${(0.18 + duskWarmth * 0.08) * bloomProgress})`);
-      aura.addColorStop(0.6, `rgba(201, 122, 26, ${0.05 * bloomProgress})`);
+      // Soft warm candlelight petal aura
+      const aura = target.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.42);
+      aura.addColorStop(0, `rgba(244, 186, 59, ${(0.14 + duskWarmth * 0.06) * bloomProgress})`);
+      aura.addColorStop(0.6, `rgba(201, 122, 26, ${0.04 * bloomProgress})`);
       aura.addColorStop(1, "rgba(201, 122, 26, 0)");
       target.fillStyle = aura;
       target.beginPath();
-      target.arc(0, 0, r * 1.45, 0, Math.PI * 2);
+      target.arc(0, 0, r * 1.42, 0, Math.PI * 2);
       target.fill();
 
-      // Three staggered petal layers (back amber, mid gold, front luminous highlight)
+      // Visible pointed green calyx sepals peeking behind strongly tilted blooms
+      if (Math.abs(spec.tiltX) > 0.2 || Math.abs(spec.tiltY) > 0.15) {
+        const sepalShiftX = -spec.tiltX * r * 0.28;
+        const sepalShiftY = -spec.tiltY * r * 0.28;
+        for (let s = 0; s < 10; s++) {
+          const sa = (s / 10) * Math.PI * 2 + spec.rotOffset;
+          target.save();
+          target.translate(sepalShiftX, sepalShiftY);
+          target.rotate(sa);
+          target.beginPath();
+          target.moveTo(r * 0.24, 0);
+          target.quadraticCurveTo(r * 0.56, -r * 0.12, r * 0.78, 0);
+          target.quadraticCurveTo(r * 0.56, r * 0.12, r * 0.24, 0);
+          target.fillStyle = s % 2 === 0 ? "#2A4D24" : "#3C6931";
+          target.fill();
+          target.restore();
+        }
+      }
+
+      // 4 organic staggered petal layers with slight natural curl and longitudinal ridges
       const layers = [
-        { count: spec.petalCount, len: r * 1.03, wid: r * 0.21, offset: 0, base: "#9E4E0B", mid: "#D47D12", tip: "#F2B12C" },
-        { count: spec.petalCount, len: r * 0.96, wid: r * 0.19, offset: Math.PI / spec.petalCount, base: "#BA610C", mid: "#ECA01F", tip: "#FFD76A" },
-        { count: Math.floor(spec.petalCount * 0.72), len: r * 0.79, wid: r * 0.16, offset: 0.45, base: "#CE710E", mid: "#F5BA36", tip: "#FFE799" },
+        { count: spec.petalCount, len: r * 1.05, wid: r * 0.21, offset: 0, base: "#843A06", mid: "#C66D0E", tip: "#EB9F1D" },
+        { count: spec.petalCount, len: r * 0.99, wid: r * 0.195, offset: Math.PI / spec.petalCount, base: "#A75209", mid: "#E7991B", tip: "#FFD157" },
+        { count: Math.floor(spec.petalCount * 0.85), len: r * 0.88, wid: r * 0.175, offset: 0.42, base: "#C1650C", mid: "#F4B42E", tip: "#FFE385" },
+        { count: Math.floor(spec.petalCount * 0.62), len: r * 0.72, wid: r * 0.14, offset: 0.82, base: "#CF7310", mid: "#F9C94A", tip: "#FFF0B3" },
       ];
 
-      const discR = r * 0.43;
-      const cupFactor = 0.94 - duskWarmth * 0.05;
+      const discR = r * 0.42;
+      const cupFactor = 0.95 - duskWarmth * 0.04;
 
       layers.forEach((layer, layerIdx) => {
         for (let i = 0; i < layer.count; i++) {
-          const jitter = (seeded(spec.id * 97 + layerIdx * 31 + i) - 0.5) * 0.09;
+          const jitter = (seeded(spec.id * 97 + layerIdx * 31 + i) - 0.5) * 0.095;
           const a = (i / layer.count) * Math.PI * 2 + spec.rotOffset + layer.offset + jitter;
-          const lenJitter = 0.92 + seeded(spec.id * 53 + layerIdx * 19 + i) * 0.16;
-          const pLen = layer.len * lenJitter * cupFactor * (0.45 + 0.55 * bloomProgress);
-          const pWid = layer.wid * (0.9 + seeded(spec.id * 41 + i) * 0.2);
+          const lenJitter = 0.9 + seeded(spec.id * 53 + layerIdx * 19 + i) * 0.2;
+          const pLen = layer.len * lenJitter * cupFactor * (0.42 + 0.58 * bloomProgress);
+          const pWid = layer.wid * (0.86 + seeded(spec.id * 41 + i) * 0.24);
+          // Subtle asymmetric organic tip curl so petals feel alive, not stamped
+          const curl = (seeded(spec.id * 71 + layerIdx * 17 + i) - 0.5) * pWid * 0.65;
 
-          // Directional lighting relative to candlelight source
           const dirLight = Math.cos(a) * lightX + Math.sin(a) * lightY;
-          const sheen = Math.max(0, dirLight) * 0.22;
+          const sheen = Math.max(0, dirLight) * 0.24;
 
           target.save();
           target.rotate(a);
 
-          const pGrad = target.createLinearGradient(discR * 0.68, 0, pLen, 0);
+          const pGrad = target.createLinearGradient(discR * 0.65, 0, pLen, 0);
           pGrad.addColorStop(0, layer.base);
-          pGrad.addColorStop(0.55, layer.mid);
+          pGrad.addColorStop(0.52, layer.mid);
           pGrad.addColorStop(1, layer.tip);
 
           target.beginPath();
-          target.moveTo(discR * 0.68, 0);
+          target.moveTo(discR * 0.65, 0);
           target.bezierCurveTo(
-            discR + (pLen - discR) * 0.28,
+            discR + (pLen - discR) * 0.26,
             -pWid,
-            discR + (pLen - discR) * 0.72,
-            -pWid * 0.72,
+            discR + (pLen - discR) * 0.74,
+            -pWid * 0.68 + curl * 0.5,
             pLen,
-            0
+            curl
           );
           target.bezierCurveTo(
-            discR + (pLen - discR) * 0.72,
-            pWid * 0.72,
-            discR + (pLen - discR) * 0.28,
+            discR + (pLen - discR) * 0.74,
+            pWid * 0.68 + curl * 0.5,
+            discR + (pLen - discR) * 0.26,
             pWid,
-            discR * 0.68,
+            discR * 0.65,
             0
           );
           target.closePath();
@@ -327,50 +827,64 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
           target.fill();
 
           if (sheen > 0.03) {
-            target.fillStyle = `rgba(255, 244, 198, ${sheen})`;
+            target.fillStyle = `rgba(255, 246, 206, ${sheen})`;
             target.fill();
           }
 
-          // Subtle central petal vein
+          // Twin longitudinal petal crease lines for botanical depth
+          target.strokeStyle = "rgba(115, 50, 6, 0.2)";
+          target.lineWidth = Math.max(0.6, r * 0.01);
           target.beginPath();
-          target.moveTo(discR * 0.8, 0);
-          target.lineTo(pLen * 0.82, 0);
-          target.strokeStyle = "rgba(122, 56, 8, 0.22)";
-          target.lineWidth = Math.max(0.7, r * 0.011);
+          target.moveTo(discR * 0.78, -pWid * 0.12);
+          target.quadraticCurveTo(pLen * 0.55, -pWid * 0.16, pLen * 0.86, curl * 0.7);
+          target.moveTo(discR * 0.78, pWid * 0.12);
+          target.quadraticCurveTo(pLen * 0.55, pWid * 0.16, pLen * 0.86, curl * 0.7);
           target.stroke();
 
           target.restore();
         }
       });
 
-      // Center seed disc base
-      const discGrad = target.createRadialGradient(-discR * 0.22, -discR * 0.22, discR * 0.08, 0, 0, discR);
-      discGrad.addColorStop(0, "#4B2611");
-      discGrad.addColorStop(0.58, "#2C160A");
-      discGrad.addColorStop(0.88, "#1E0F07");
-      discGrad.addColorStop(1, "#6C3B14");
+      // Soft warm shadow halo tucked directly under the inner petal base
+      const rimShadow = target.createRadialGradient(0, 0, discR * 0.82, 0, 0, discR * 1.18);
+      rimShadow.addColorStop(0, "rgba(46, 20, 4, 0.55)");
+      rimShadow.addColorStop(1, "rgba(46, 20, 4, 0)");
+      target.fillStyle = rimShadow;
+      target.beginPath();
+      target.arc(0, 0, discR * 1.18, 0, Math.PI * 2);
+      target.fill();
+
+      // Velvety dark espresso-umber seed disc with recessed core
+      const discGrad = target.createRadialGradient(-discR * 0.18, -discR * 0.18, discR * 0.06, 0, 0, discR);
+      discGrad.addColorStop(0, "#1E0F06");
+      discGrad.addColorStop(0.45, "#331A0B");
+      discGrad.addColorStop(0.78, "#4A2711");
+      discGrad.addColorStop(0.94, "#7A4517");
+      discGrad.addColorStop(1, "#C47A1E");
 
       target.beginPath();
       target.arc(0, 0, discR, 0, Math.PI * 2);
       target.fillStyle = discGrad;
       target.fill();
 
-      // Golden-angle phyllotaxis seed spiral (137.508 deg)
-      const seedCount = Math.floor(110 + spec.radius * 520);
+      // Dense golden-angle phyllotaxis floret spiral (137.508 deg) + golden pollen crown
+      const seedCount = Math.floor(170 + spec.radius * 950);
       for (let i = 1; i <= seedCount; i++) {
         const frac = i / seedCount;
-        const sr = Math.sqrt(frac) * (discR * 0.92);
+        const sr = Math.sqrt(frac) * (discR * 0.94);
         const theta = i * GOLDEN_ANGLE + spec.rotOffset;
         const sx = Math.cos(theta) * sr;
         const sy = Math.sin(theta) * sr;
-        const dotR = Math.max(0.9, discR * (0.045 + frac * 0.03));
+        const dotR = Math.max(0.85, discR * (0.036 + frac * 0.028));
 
-        if (frac > 0.78) {
-          target.fillStyle = `rgba(235, 166, 56, ${0.42 + (frac - 0.78) * 1.4})`;
-        } else if (frac > 0.45) {
-          target.fillStyle = "rgba(124, 67, 25, 0.78)";
+        if (frac > 0.8) {
+          target.fillStyle = `rgba(248, 189, 72, ${0.52 + (frac - 0.8) * 1.8})`;
+        } else if (frac > 0.62) {
+          target.fillStyle = "rgba(176, 102, 32, 0.84)";
+        } else if (frac > 0.34) {
+          target.fillStyle = "rgba(104, 54, 19, 0.84)";
         } else {
-          target.fillStyle = "rgba(74, 38, 16, 0.85)";
+          target.fillStyle = "rgba(58, 28, 11, 0.9)";
         }
         target.beginPath();
         target.arc(sx, sy, dotR, 0, Math.PI * 2);
@@ -391,20 +905,19 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
     ) => {
       if (bloomProgress <= 0.01) return;
       const r = spec.radius * unit * (0.18 + 0.82 * bloomProgress);
-      const squashX = 1 - Math.abs(spec.tiltX) * 0.22;
-      const squashY = 1 - Math.abs(spec.tiltY) * 0.22;
-      const nod = Math.sin(t * 0.9 + spec.phase) * 0.035;
+      const squashX = 1 - Math.abs(spec.tiltX) * 0.24;
+      const squashY = 1 - Math.abs(spec.tiltY) * 0.24;
+      const nod = Math.sin(t * 0.9 + spec.phase) * 0.03;
 
       ctx.save();
       ctx.translate(hx, hy);
-      ctx.rotate(spec.tiltX * 0.35 + nod);
+      ctx.rotate(spec.tiltX * 0.34 + nod);
       ctx.scale(squashX, squashY);
 
       if (bloomProgress >= 0.999) {
-        // Cache fully bloomed head to avoid rebuilding ~380 gradients + ~1,200 seeds per frame.
         let cached = headCache.get(spec.id);
         if (!cached) {
-          const size = Math.ceil(r * 3.05);
+          const size = Math.ceil(r * 3.1);
           const off = document.createElement("canvas");
           off.width = Math.max(1, Math.ceil(size * dpr));
           off.height = Math.max(1, Math.ceil(size * dpr));
@@ -425,20 +938,19 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
             cached.size,
             cached.size
           );
-          // Cheap dynamic candlelight tint over the cached head
           const sheenGrad = ctx.createRadialGradient(
             lightX * r * 0.45,
             lightY * r * 0.45,
             r * 0.05,
             0,
             0,
-            r * 1.15
+            r * 1.12
           );
-          sheenGrad.addColorStop(0, `rgba(255, 240, 185, ${0.09 + duskWarmth * 0.06})`);
+          sheenGrad.addColorStop(0, `rgba(255, 240, 185, ${0.08 + duskWarmth * 0.05})`);
           sheenGrad.addColorStop(1, "rgba(255, 240, 185, 0)");
           ctx.fillStyle = sheenGrad;
           ctx.beginPath();
-          ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2);
+          ctx.arc(0, 0, r * 1.12, 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
@@ -448,6 +960,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       ctx.restore();
     };
 
+    // Double-loop hand-tied champagne satin ribbon bow around the kraft wrap waist
     const drawSatinBow = (
       kx: number,
       ky: number,
@@ -456,39 +969,51 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       t: number
     ) => {
       if (bowProgress <= 0.01) return;
-      const s = unit * 0.145 * bowProgress;
-      const tailSway = Math.sin(t * 1.25) * s * 0.14;
+      const s = unit * 0.135 * bowProgress;
+      const tailSway = Math.sin(t * 1.2) * s * 0.14;
 
       ctx.save();
       ctx.translate(kx, ky);
 
-      // Ribbon tails swaying behind the knot
+      // Ribbon waist band hugging the pinched paper cone
+      const bandGrad = ctx.createLinearGradient(-s * 0.65, 0, s * 0.65, 0);
+      bandGrad.addColorStop(0, "#8E5B33");
+      bandGrad.addColorStop(0.32, "#E6BC8D");
+      bandGrad.addColorStop(0.55, "#FFF0D4");
+      bandGrad.addColorStop(0.8, "#C68F5D");
+      bandGrad.addColorStop(1, "#7F4F2B");
+      ctx.fillStyle = bandGrad;
+      ctx.beginPath();
+      ctx.roundRect(-s * 0.46, -s * 0.13, s * 0.92, s * 0.25, s * 0.08);
+      ctx.fill();
+
+      // Long flowing notched satin tails
       const drawTail = (dir: -1 | 1) => {
-        const grad = ctx.createLinearGradient(0, 0, dir * s * 0.9, s * 1.8);
-        grad.addColorStop(0, "#B47B4B");
-        grad.addColorStop(0.45, "#E6BC8E");
-        grad.addColorStop(0.75, "#C78E5A");
-        grad.addColorStop(1, "#9B653A");
+        const grad = ctx.createLinearGradient(0, 0, dir * s * 0.85, s * 1.7);
+        grad.addColorStop(0, "#A97143");
+        grad.addColorStop(0.4, "#ECC59A");
+        grad.addColorStop(0.7, "#C8905D");
+        grad.addColorStop(1, "#8D5A33");
 
         ctx.beginPath();
-        ctx.moveTo(dir * s * 0.08, s * 0.06);
+        ctx.moveTo(dir * s * 0.1, s * 0.05);
         ctx.bezierCurveTo(
-          dir * s * 0.35 + tailSway * 0.4,
-          s * 0.65,
-          dir * s * 0.55 + tailSway,
-          s * 1.15,
-          dir * s * 0.78 + tailSway * 1.2,
-          s * 1.62
+          dir * s * 0.34 + tailSway * 0.4,
+          s * 0.58,
+          dir * s * 0.56 + tailSway,
+          s * 1.05,
+          dir * s * 0.78 + tailSway * 1.25,
+          s * 1.54
         );
-        ctx.lineTo(dir * s * 0.52 + tailSway * 1.15, s * 1.5);
-        ctx.lineTo(dir * s * 0.42 + tailSway * 1.1, s * 1.72);
+        ctx.lineTo(dir * s * 0.54 + tailSway * 1.2, s * 1.4);
+        ctx.lineTo(dir * s * 0.42 + tailSway * 1.12, s * 1.64);
         ctx.bezierCurveTo(
           dir * s * 0.28 + tailSway * 0.8,
-          s * 1.2,
+          s * 1.12,
           dir * s * 0.12 + tailSway * 0.3,
-          s * 0.7,
-          dir * -s * 0.06,
-          s * 0.1
+          s * 0.64,
+          dir * -s * 0.05,
+          s * 0.08
         );
         ctx.closePath();
         ctx.fillStyle = grad;
@@ -498,46 +1023,51 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       drawTail(-1);
       drawTail(1);
 
-      // Left and right satin bow loops
-      const drawLoop = (dir: -1 | 1) => {
-        const lGrad = ctx.createLinearGradient(0, -s * 0.55, dir * s * 1.15, s * 0.45);
-        lGrad.addColorStop(0, "#9E673B");
-        lGrad.addColorStop(0.35, "#E9C398");
-        lGrad.addColorStop(0.62, "#FCE5C4");
-        lGrad.addColorStop(1, "#BA8250");
+      // Outer fuller bow loops + inner tucked silk loops
+      const drawLoop = (dir: -1 | 1, scale: number, tilt: number, bright: boolean) => {
+        ctx.save();
+        ctx.rotate(dir * tilt);
+        const ls = s * scale;
+        const lGrad = ctx.createLinearGradient(0, -ls * 0.55, dir * ls * 1.15, ls * 0.45);
+        lGrad.addColorStop(0, "#915B32");
+        lGrad.addColorStop(0.32, bright ? "#F0CCA2" : "#DFB484");
+        lGrad.addColorStop(0.62, bright ? "#FFF2D9" : "#F5D9B4");
+        lGrad.addColorStop(1, "#AE7747");
 
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.bezierCurveTo(
-          dir * s * 0.58,
-          -s * 0.72,
-          dir * s * 1.28,
-          -s * 0.32,
-          dir * s * 1.05,
-          s * 0.24
+          dir * ls * 0.56,
+          -ls * 0.7,
+          dir * ls * 1.28,
+          -ls * 0.3,
+          dir * ls * 1.04,
+          ls * 0.24
         );
-        ctx.bezierCurveTo(dir * s * 0.85, s * 0.62, dir * s * 0.34, s * 0.32, 0, s * 0.08);
+        ctx.bezierCurveTo(dir * ls * 0.84, ls * 0.62, dir * ls * 0.34, ls * 0.3, 0, ls * 0.07);
         ctx.closePath();
         ctx.fillStyle = lGrad;
         ctx.fill();
 
-        // Inner satin fold shadow
         ctx.beginPath();
-        ctx.moveTo(dir * s * 0.14, 0);
-        ctx.quadraticCurveTo(dir * s * 0.58, -s * 0.14, dir * s * 0.78, s * 0.04);
-        ctx.strokeStyle = "rgba(92, 52, 22, 0.38)";
-        ctx.lineWidth = Math.max(1.2, s * 0.06);
+        ctx.moveTo(dir * ls * 0.14, 0);
+        ctx.quadraticCurveTo(dir * ls * 0.56, -ls * 0.14, dir * ls * 0.78, ls * 0.04);
+        ctx.strokeStyle = "rgba(88, 48, 20, 0.36)";
+        ctx.lineWidth = Math.max(1.1, ls * 0.055);
         ctx.stroke();
+        ctx.restore();
       };
 
-      drawLoop(-1);
-      drawLoop(1);
+      drawLoop(-1, 1.04, -0.14, false);
+      drawLoop(1, 1.04, -0.14, false);
+      drawLoop(-1, 0.82, 0.18, true);
+      drawLoop(1, 0.82, 0.18, true);
 
-      // Center satin wrap knot
-      const knotGrad = ctx.createRadialGradient(-s * 0.06, -s * 0.06, s * 0.04, 0, 0, s * 0.26);
-      knotGrad.addColorStop(0, "#FFF0D6");
-      knotGrad.addColorStop(0.55, "#E0B280");
-      knotGrad.addColorStop(1, "#9B6438");
+      // Center satin knot
+      const knotGrad = ctx.createRadialGradient(-s * 0.06, -s * 0.06, s * 0.04, 0, 0, s * 0.28);
+      knotGrad.addColorStop(0, "#FFF4DD");
+      knotGrad.addColorStop(0.55, "#E2B584");
+      knotGrad.addColorStop(1, "#945E34");
 
       ctx.beginPath();
       ctx.roundRect(-s * 0.21, -s * 0.16, s * 0.42, s * 0.32, s * 0.11);
@@ -552,50 +1082,60 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, width, height);
 
-      // Smooth pointer damping for subtle candlelight shift
       pointerCurrentRef.current.x += (pointerTargetRef.current.x - pointerCurrentRef.current.x) * 0.06;
       pointerCurrentRef.current.y += (pointerTargetRef.current.y - pointerCurrentRef.current.y) * 0.06;
 
-      const unit = Math.min(width * 0.92, height * 0.88);
-      const cx = width * 0.5;
-      const cy = height * 0.56;
+      const { unit, cx, cy } = getBouquetMetrics();
       const knotX = cx;
-      const knotY = cy + unit * 0.17;
+      const knotY = cy + unit * 0.2;
       const stemBaseY = cy + unit * 0.42;
 
       const isActive = startedRef.current || reducedMotionRef.current;
       const t = isActive ? elapsed : 0;
-      const stemGrowth = isActive ? easeOutCubic(t / 1.35) : 0;
-      const bowGrowth = isActive ? easeOutCubic((t - 1.7) / 1.1) : 0;
+      const wrapGrowth = isActive ? easeOutCubic(t / 1.05) : 0;
+      const stemGrowth = isActive ? easeOutCubic((t - 0.12) / 1.3) : 0;
+      const foliageGrowth = isActive ? easeOutCubic((t - 0.42) / 1.15) : 0;
+      const bowGrowth = isActive ? easeOutCubic((t - 1.65) / 1.05) : 0;
 
-      // Gentle twilight candlelight warmth cycle
-      const duskWarmth = 0.5 + 0.5 * Math.sin(t * 0.32);
+      const duskWarmth = 0.5 + 0.5 * Math.sin(t * 0.3);
       const lightX = Math.cos(t * 0.22) * 0.45 + pointerCurrentRef.current.x * 0.45;
       const lightY = -0.55 + Math.sin(t * 0.18) * 0.2 + pointerCurrentRef.current.y * 0.25;
 
-      // Ambient twilight candlelight halo behind bouquet
-      const glowX = cx + lightX * unit * 0.09;
-      const glowY = cy - unit * 0.15 + lightY * unit * 0.05;
-      const halo = ctx.createRadialGradient(glowX, glowY, unit * 0.04, glowX, glowY, unit * 0.56);
+      // Layer 0: Warm twilight candlelight halo behind the wrapped bouquet
+      const glowX = cx + lightX * unit * 0.08;
+      const glowY = cy - unit * 0.14 + lightY * unit * 0.04;
+      const halo = ctx.createRadialGradient(glowX, glowY, unit * 0.04, glowX, glowY, unit * 0.58);
       const haloStrength = isActive ? 0.17 + duskWarmth * 0.05 : 0.08;
       halo.addColorStop(0, `rgba(244, 186, 59, ${haloStrength})`);
-      halo.addColorStop(0.45, `rgba(201, 122, 26, ${haloStrength * 0.38})`);
+      halo.addColorStop(0.45, `rgba(201, 122, 26, ${haloStrength * 0.36})`);
       halo.addColorStop(1, "rgba(14, 19, 15, 0)");
       ctx.fillStyle = halo;
       ctx.fillRect(0, 0, width, height);
 
-      // Compute swayed head positions and cubic stem curves
-      const computed = BLOOMS.map((b) => {
-        const swayAmp = unit * (0.009 + (1 - b.z) * 0.004);
-        const sx = Math.sin(t * 1.05 + b.phase) * swayAmp;
-        const sy = Math.cos(t * 0.8 + b.phase) * swayAmp * 0.4;
+      // Layer 1: Back kraft paper fan + pleated cream tissue lining
+      drawBackWrap(cx, cy, unit, wrapGrowth);
+
+      // Layer 2: Back silver-dollar eucalyptus & airy baby's breath sprays
+      EUCALYPTUS.forEach((sp) => drawEucalyptusSprig(sp, cx, cy, unit, foliageGrowth, t));
+      BABYS_BREATH.filter((bb) => bb.depth === 0).forEach((bb) =>
+        drawBabysBreath(bb, cx, cy, unit, foliageGrowth, t)
+      );
+
+      // Compute swayed positions for all 9 blooms and keep butterfly perches synced
+      const computed = BLOOMS.map((b, idx) => {
+        const swayAmp = unit * (0.008 + (1 - b.z) * 0.004);
+        const sx = Math.sin(t * 1.0 + b.phase) * swayAmp;
+        const sy = Math.cos(t * 0.78 + b.phase) * swayAmp * 0.4;
         const fullHeadX = cx + b.x * unit + sx;
         const fullHeadY = cy + b.y * unit + sy;
 
-        const baseX = knotX - b.x * unit * 0.34;
-        const ctrl1X = knotX + b.stemBend * unit * 0.4;
-        const ctrl1Y = knotY - unit * 0.1;
-        const ctrl2X = fullHeadX + b.stemBend * unit * 0.6;
+        livePerches[idx].x = (fullHeadX - cx) / Math.max(1, unit);
+        livePerches[idx].y = (fullHeadY - cy) / Math.max(1, unit);
+
+        const baseX = knotX - b.x * unit * 0.22;
+        const ctrl1X = knotX + b.stemBend * unit * 0.35;
+        const ctrl1Y = knotY - unit * 0.08;
+        const ctrl2X = fullHeadX + b.stemBend * unit * 0.5;
         const ctrl2Y = (knotY + fullHeadY) * 0.5;
 
         const [curHeadX, curHeadY] = cubicBezierPoint(
@@ -624,8 +1164,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
         };
       });
 
-      // Back leaves
-      const leafGrowth = isActive ? easeOutCubic((t - 0.55) / 1.1) : 0;
+      // Back sunflower leaves
       LEAVES.filter((l) => l.depth === 0).forEach((leaf) => {
         const st = computed[leaf.stemIdx];
         const [lx, ly] = cubicBezierPoint(
@@ -639,14 +1178,14 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
           st.fullHeadY,
           leaf.attachT * stemGrowth
         );
-        const leafSway = Math.sin(t * 1.0 + leaf.stemIdx) * 0.05;
-        drawLeaf(lx, ly, leaf.angle + leafSway, leaf.size * unit, leafGrowth, lightX);
+        const leafSway = Math.sin(t * 0.95 + leaf.stemIdx) * 0.045;
+        drawLeaf(lx, ly, leaf.angle + leafSway, leaf.size * unit, foliageGrowth, lightX);
       });
 
-      // Stems gathered tightly through the ribbon knot
+      // Stems (including cut green stem tips emerging below the kraft paper skirt)
       if (stemGrowth > 0.01) {
         computed.forEach((st) => {
-          const steps = 18;
+          const steps = 16;
           ctx.beginPath();
           ctx.moveTo(st.baseX, stemBaseY);
           for (let s = 1; s <= steps; s++) {
@@ -665,17 +1204,60 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
             ctx.lineTo(px, py);
           }
           const stemGrad = ctx.createLinearGradient(knotX, stemBaseY, st.curHeadX, st.curHeadY);
-          stemGrad.addColorStop(0, "#1E3A1C");
-          stemGrad.addColorStop(0.55, "#2F5828");
-          stemGrad.addColorStop(1, "#457235");
+          stemGrad.addColorStop(0, "#244320");
+          stemGrad.addColorStop(0.55, "#325C2A");
+          stemGrad.addColorStop(1, "#497737");
           ctx.strokeStyle = stemGrad;
-          ctx.lineWidth = Math.max(2.6, unit * (0.011 + st.spec.z * 0.004));
+          ctx.lineWidth = Math.max(2.4, unit * (0.0095 + st.spec.z * 0.003));
           ctx.lineCap = "round";
           ctx.stroke();
         });
       }
 
-      // Front leaves
+      // 2 half-open sunflower buds on the bouquet shoulders
+      BUDS.forEach((bud) => {
+        const budProg = isActive ? easeOutCubic((t - bud.delay) / 1.2) : 0;
+        if (budProg <= 0.01) return;
+        const sway = Math.sin(t * 1.1 + bud.phase) * unit * 0.008;
+        const bx = cx + bud.x * unit + sway;
+        const by = cy + bud.y * unit;
+        ctx.beginPath();
+        ctx.moveTo(knotX, knotY - unit * 0.06);
+        ctx.quadraticCurveTo(cx + bud.stemBend * unit, (knotY + by) * 0.5, bx, by);
+        ctx.strokeStyle = "#315B29";
+        ctx.lineWidth = Math.max(2, unit * 0.0075);
+        ctx.stroke();
+        drawSunflowerBud(bx, by, bud.angle + sway * 0.01, bud.size * unit, budProg);
+      });
+
+      // Layer 3: Back & mid-tier sunflowers (z < 0.62)
+      computed
+        .filter((st) => st.spec.z < 0.62)
+        .forEach((st) => {
+          const bloomProgress = isActive
+            ? easeOutQuart((t - (0.68 + st.spec.bloomDelay)) / 1.4)
+            : 0;
+          drawSunflowerHead(
+            st.spec,
+            st.curHeadX,
+            st.curHeadY,
+            unit,
+            bloomProgress,
+            t,
+            lightX,
+            lightY,
+            duskWarmth
+          );
+        });
+
+      // Layer 4: Mid-depth butterflies weaving BEHIND foreground sunflowers
+      if (isActive) {
+        butterflies
+          .filter((b) => b.z < 0.65)
+          .forEach((b) => drawButterfly(ctx, b, cx, cy, unit, t, reducedMotionRef.current));
+      }
+
+      // Layer 5: Foreground heart leaves, wisps of baby's breath, and hero sunflowers (z >= 0.62)
       LEAVES.filter((l) => l.depth === 1).forEach((leaf) => {
         const st = computed[leaf.stemIdx];
         const [lx, ly] = cubicBezierPoint(
@@ -689,36 +1271,48 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
           st.fullHeadY,
           leaf.attachT * stemGrowth
         );
-        const leafSway = Math.sin(t * 1.1 + leaf.stemIdx) * 0.05;
-        drawLeaf(lx, ly, leaf.angle + leafSway, leaf.size * unit, leafGrowth, lightX);
+        const leafSway = Math.sin(t * 1.05 + leaf.stemIdx) * 0.045;
+        drawLeaf(lx, ly, leaf.angle + leafSway, leaf.size * unit, foliageGrowth, lightX);
       });
 
-      // Satin bow tied at the stem gathering knot
+      BABYS_BREATH.filter((bb) => bb.depth === 1).forEach((bb) =>
+        drawBabysBreath(bb, cx, cy, unit, foliageGrowth, t)
+      );
+
+      computed
+        .filter((st) => st.spec.z >= 0.62)
+        .forEach((st) => {
+          const bloomProgress = isActive
+            ? easeOutQuart((t - (0.68 + st.spec.bloomDelay)) / 1.4)
+            : 0;
+          drawSunflowerHead(
+            st.spec,
+            st.curHeadX,
+            st.curHeadY,
+            unit,
+            bloomProgress,
+            t,
+            lightX,
+            lightY,
+            duskWarmth
+          );
+        });
+
+      // Layer 6: Front diagonal kraft wrap collar + hand-tied double-loop champagne satin bow
+      drawFrontWrap(cx, cy, unit, wrapGrowth);
       drawSatinBow(knotX, knotY, unit, bowGrowth, t);
 
-      // Sunflower heads (back-to-front depth order)
-      computed.forEach((st) => {
-        const bloomProgress = isActive
-          ? easeOutQuart((t - (0.72 + st.spec.bloomDelay)) / 1.45)
-          : 0;
-        drawSunflowerHead(
-          st.spec,
-          st.curHeadX,
-          st.curHeadY,
-          unit,
-          bloomProgress,
-          t,
-          lightX,
-          lightY,
-          duskWarmth
-        );
-      });
-
-      // Floating golden pollen motes
+      // Layer 7: Foreground butterflies (z >= 0.65), tap pollen wisps, and ambient pollen motes
       if (isActive) {
-        const moteVisibility = Math.min(1, Math.max(0, (t - 1.2) / 1.4));
+        butterflies
+          .filter((b) => b.z >= 0.65)
+          .forEach((b) => drawButterfly(ctx, b, cx, cy, unit, t, reducedMotionRef.current));
+
+        drawTapPollen(ctx, tapPollen, cx, cy, unit);
+
+        const moteVisibility = Math.min(1, Math.max(0, (t - 1.15) / 1.35));
         POLLEN.forEach((m) => {
-          const yNorm = ((m.y - t * m.speed + 0.55) % 1.1 + 1.1) % 1.1 - 0.55;
+          const yNorm = (((m.y - t * m.speed + 0.52) % 1.05) + 1.05) % 1.05 - 0.52;
           const xNorm = m.x + Math.sin(t * 0.7 + m.phase) * m.drift;
           const px = cx + xNorm * unit;
           const py = cy + yNorm * unit;
@@ -747,6 +1341,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       const dt = Math.min(0.05, (now - lastNow) / 1000);
       lastNow = now;
       elapsedRef.current += dt;
+      stepButterflies(butterflies, tapPollen, livePerches, dt, elapsedRef.current);
       drawFrame(elapsedRef.current);
       rafId = requestAnimationFrame(loop);
     };
@@ -778,6 +1373,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       ro.disconnect();
       container.removeEventListener("pointermove", onPointerMove);
       container.removeEventListener("pointerleave", onPointerLeave);
+      container.removeEventListener("pointerdown", onPointerDown);
     };
   }, []);
 
@@ -789,8 +1385,8 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label="An animated twilight bouquet of seven golden sunflowers tied with a champagne satin ribbon"
-        className="block w-full h-full"
+        aria-label="An animated wrapped florist bouquet of nine golden sunflowers, two buds, eucalyptus, and baby's breath tied with a champagne satin bow, with Monarch and Cream Swallowtail butterflies fluttering and perching around the blooms"
+        className="block w-full h-full cursor-pointer"
       />
 
       {started && (
