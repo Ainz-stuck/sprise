@@ -104,7 +104,7 @@ export default function ScrollableMessage({
             ref={headingRef}
             tabIndex={-1}
             data-visible={revealed}
-            className="reveal-line reveal-delay-2 font-display mt-2 text-[26px] sm:text-[32px] font-normal tracking-[-0.02em] leading-[1.14] text-[#241B12] focus:outline-none"
+            className="reveal-line reveal-delay-2 font-display mt-2 text-balance text-[26px] sm:text-[32px] font-normal tracking-[-0.02em] leading-[1.14] text-[#241B12] focus:outline-none"
           >
             {letter.headline}
           </h1>
@@ -116,19 +116,24 @@ export default function ScrollableMessage({
           data-visible={revealed}
           className="reveal-line reveal-delay-3 letter-scroll relative z-10 flex-1 min-h-0 px-7 py-7 sm:px-11 lg:px-12 lg:py-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-10"
         >
-          <div className="max-w-[54ch] space-y-5 text-[15.5px] sm:text-[16px] leading-[1.84] text-[#241B12]/90">
-            <p className="font-display text-xl sm:text-[22px] text-[#9A4E10] leading-snug">
-              {letter.salutation}
-            </p>
-
-            {letter.paragraphs.map((paragraph, idx) => (
-              <p key={idx} className={idx === 0 ? "drop-cap" : undefined}>
-                {paragraph}
+          <div className="max-w-[54ch]">
+            <div className="stationery-ruled text-[15.5px] sm:text-[16px] text-[#241B12]/90">
+              <p className="font-display mb-[2rem] leading-[2rem] text-xl sm:text-[21px] text-[#9A4E10]">
+                {letter.salutation}
               </p>
-            ))}
+
+              {letter.paragraphs.map((paragraph, idx) => (
+                <p
+                  key={idx}
+                  className={`mb-[2rem] last:mb-0 text-pretty ${idx > 0 ? "indent-7" : ""}`}
+                >
+                  {paragraph}
+                </p>
+              ))}
+            </div>
 
             {/* Botanical closing divider */}
-            <div aria-hidden="true" className="flex items-center gap-3 pt-4 text-[#9A4E10]/55">
+            <div aria-hidden="true" className="flex items-center gap-3 pt-7 pb-2 text-[#9A4E10]/55">
               <span className="h-px flex-1 bg-[#D6C8B0]" />
               <svg viewBox="0 0 36 16" className="h-3.5 w-8" fill="none">
                 <path d="M2 8 H34" stroke="currentColor" strokeWidth="1" strokeOpacity="0.5" />
@@ -141,8 +146,9 @@ export default function ScrollableMessage({
               <span className="h-px flex-1 bg-[#D6C8B0]" />
             </div>
 
-            <footer className="flex items-end justify-between gap-4 pt-1">
-              <div>
+            {/* Classic right-offset valediction, handwritten signature & wax seal */}
+            <footer className="flex items-end justify-end gap-5 pt-2">
+              <div className="text-right">
                 <p className="text-sm text-[#6C5842]">{letter.closing}</p>
                 <p className="font-script mt-1 text-3xl sm:text-[34px] font-medium leading-tight text-[#241B12]">
                   {letter.signature}

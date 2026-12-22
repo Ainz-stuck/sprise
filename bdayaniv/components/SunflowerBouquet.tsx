@@ -92,6 +92,35 @@ interface PollenMote {
   alpha: number;
 }
 
+interface BokehOrb {
+  x: number;
+  y: number;
+  radius: number;
+  speed: number;
+  drift: number;
+  phase: number;
+  alpha: number;
+}
+
+interface SparkleStar {
+  x: number;
+  y: number;
+  size: number;
+  rate: number;
+  phase: number;
+  tilt: number;
+}
+
+interface DriftingPetal {
+  startX: number;
+  driftAmp: number;
+  speed: number;
+  phase: number;
+  size: number;
+  spinRate: number;
+  tumbleRate: number;
+}
+
 const GOLDEN_ANGLE = 2.399963229728653;
 
 // 9 lush sunflowers arranged in a realistic asymmetric florist dome (back-to-front depth order)
@@ -155,6 +184,42 @@ const POLLEN: PollenMote[] = Array.from({ length: 22 }, (_, i) => ({
   phase: seeded(i * 7 + 3) * Math.PI * 2,
   alpha: 0.16 + seeded(i * 7 + 4) * 0.36,
 }));
+
+// Soft out-of-focus background candlelight bokeh orbs
+const BOKEH_ORBS: BokehOrb[] = Array.from({ length: 8 }, (_, i) => ({
+  x: (seeded(i * 11 + 2) - 0.5) * 0.88,
+  y: seeded(i * 11 + 5) * 0.96 - 0.48,
+  radius: 0.032 + seeded(i * 11 + 8) * 0.048,
+  speed: 0.005 + seeded(i * 13 + 3) * 0.007,
+  drift: 0.012 + seeded(i * 13 + 6) * 0.018,
+  phase: seeded(i * 13 + 9) * Math.PI * 2,
+  alpha: 0.06 + seeded(i * 13 + 12) * 0.075,
+}));
+
+// 14 delicate 4-point starlight sparkles framing the blooms and upper twilight air
+const SPARKLES: SparkleStar[] = [
+  { x: -0.34, y: -0.39, size: 7.5, rate: 0.52, phase: 0.3, tilt: 0.15 },
+  { x: 0.33, y: -0.37, size: 7.0, rate: 0.61, phase: 1.7, tilt: -0.2 },
+  { x: -0.05, y: -0.45, size: 8.5, rate: 0.44, phase: 2.8, tilt: 0.08 },
+  { x: 0.18, y: -0.43, size: 6.2, rate: 0.68, phase: 4.1, tilt: -0.1 },
+  { x: -0.41, y: -0.18, size: 6.5, rate: 0.56, phase: 5.0, tilt: 0.25 },
+  { x: 0.41, y: -0.14, size: 6.8, rate: 0.49, phase: 0.9, tilt: -0.18 },
+  { x: -0.22, y: -0.27, size: 5.4, rate: 0.72, phase: 3.3, tilt: 0.12 },
+  { x: 0.22, y: -0.24, size: 5.8, rate: 0.64, phase: 2.1, tilt: -0.12 },
+  { x: 0.07, y: -0.22, size: 6.0, rate: 0.58, phase: 4.6, tilt: 0.05 },
+  { x: -0.28, y: 0.05, size: 5.6, rate: 0.47, phase: 1.2, tilt: 0.2 },
+  { x: 0.29, y: 0.06, size: 5.5, rate: 0.53, phase: 3.9, tilt: -0.22 },
+  { x: -0.16, y: 0.16, size: 4.8, rate: 0.66, phase: 5.6, tilt: 0.1 },
+  { x: 0.19, y: 0.18, size: 5.0, rate: 0.51, phase: 2.5, tilt: -0.14 },
+  { x: 0.01, y: -0.02, size: 5.2, rate: 0.7, phase: 0.7, tilt: 0.0 },
+];
+
+// 3 detached golden petals gliding lazily downward on a warm breeze
+const DRIFTING_PETALS: DriftingPetal[] = [
+  { startX: -0.24, driftAmp: 0.085, speed: 0.036, phase: 0.15, size: 0.028, spinRate: 0.55, tumbleRate: 1.3 },
+  { startX: 0.16, driftAmp: 0.095, speed: 0.031, phase: 0.52, size: 0.025, spinRate: -0.48, tumbleRate: 1.1 },
+  { startX: -0.02, driftAmp: 0.075, speed: 0.028, phase: 0.84, size: 0.023, spinRate: 0.62, tumbleRate: 1.45 },
+];
 
 function easeOutCubic(t: number): number {
   const c = Math.max(0, Math.min(1, t));
@@ -254,6 +319,21 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
     let frontFoliageCanvas: HTMLCanvasElement | null = null;
     let isVisible = true;
     let downPos: { x: number; y: number } | null = null;
+
+    // Pre-baked 64x64 soft golden bokeh orb sprite (reused for all 8 background orbs)
+    const bokehSprite = document.createElement("canvas");
+    bokehSprite.width = 64;
+    bokehSprite.height = 64;
+    const bctx = bokehSprite.getContext("2d");
+    if (bctx) {
+      const bg = bctx.createRadialGradient(32, 32, 2, 32, 32, 32);
+      bg.addColorStop(0, "rgba(255, 236, 174, 0.95)");
+      bg.addColorStop(0.38, "rgba(244, 186, 59, 0.55)");
+      bg.addColorStop(0.75, "rgba(201, 122, 26, 0.16)");
+      bg.addColorStop(1, "rgba(201, 122, 26, 0)");
+      bctx.fillStyle = bg;
+      bctx.fillRect(0, 0, 64, 64);
+    }
 
     const initialPerches: PerchTarget[] = BLOOMS.map((b) => ({
       id: b.id,
@@ -1073,7 +1153,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       const lightX = Math.cos(t * 0.22) * 0.45 + pointerCurrentRef.current.x * 0.45;
       const lightY = -0.55 + Math.sin(t * 0.18) * 0.2 + pointerCurrentRef.current.y * 0.25;
 
-      // Layer 0: Warm twilight candlelight halo behind the wrapped bouquet
+      // Layer 0: Warm twilight candlelight halo + cached drifting bokeh orbs behind the bouquet
       const glowX = cx + lightX * unit * 0.08;
       const glowY = cy - unit * 0.14 + lightY * unit * 0.04;
       const halo = ctx.createRadialGradient(glowX, glowY, unit * 0.04, glowX, glowY, unit * 0.58);
@@ -1083,6 +1163,20 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       halo.addColorStop(1, "rgba(14, 19, 15, 0)");
       ctx.fillStyle = halo;
       ctx.fillRect(0, 0, width, height);
+
+      if (isActive) {
+        const bokehVis = Math.min(1, Math.max(0, (t - 0.3) / 1.4));
+        ctx.save();
+        for (const orb of BOKEH_ORBS) {
+          const yNorm = (((orb.y - t * orb.speed + 0.48) % 0.96) + 0.96) % 0.96 - 0.48;
+          const xNorm = orb.x + Math.sin(t * 0.35 + orb.phase) * orb.drift;
+          const pulse = 0.72 + 0.28 * Math.sin(t * 0.55 + orb.phase);
+          const r = orb.radius * unit;
+          ctx.globalAlpha = orb.alpha * pulse * bokehVis;
+          ctx.drawImage(bokehSprite, cx + xNorm * unit - r, cy + yNorm * unit - r, r * 2, r * 2);
+        }
+        ctx.restore();
+      }
 
       // Layer 1: Pre-baked back kraft paper fan + pleated cream tissue lining
       if (backWrapCanvas && wrapGrowth > 0.01) {
@@ -1345,6 +1439,68 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
           ctx.fillStyle = `rgba(255, 224, 130, ${alpha})`;
           ctx.fill();
         });
+
+        // Twinkling 4-point candlelight starlight sparkles (slow sine cadence, calm steady glints under reduced motion)
+        const sparkleVis = Math.min(1, Math.max(0, (t - 1.4) / 1.4));
+        const activeSparkles = isStaticButterflies ? SPARKLES.slice(0, 6) : SPARKLES;
+        for (const sp of activeSparkles) {
+          const wave = isStaticButterflies
+            ? 0.78
+            : Math.pow(0.5 + 0.5 * Math.sin(t * sp.rate * Math.PI * 2 + sp.phase), 2.2);
+          const alpha = wave * 0.88 * sparkleVis;
+          if (alpha <= 0.04) continue;
+          const sx = cx + sp.x * unit;
+          const sy = cy + sp.y * unit;
+          const sr = sp.size * (0.55 + 0.45 * wave) * (unit / 420);
+
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(sp.tilt + (isStaticButterflies ? 0 : Math.sin(t * 0.4 + sp.phase) * 0.14));
+          ctx.fillStyle = `rgba(255, 244, 204, ${alpha})`;
+          ctx.beginPath();
+          ctx.moveTo(0, -sr);
+          ctx.quadraticCurveTo(sr * 0.12, -sr * 0.12, sr, 0);
+          ctx.quadraticCurveTo(sr * 0.12, sr * 0.12, 0, sr);
+          ctx.quadraticCurveTo(-sr * 0.12, sr * 0.12, -sr, 0);
+          ctx.quadraticCurveTo(-sr * 0.12, -sr * 0.12, 0, -sr);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = `rgba(244, 186, 59, ${alpha * 0.45})`;
+          ctx.beginPath();
+          ctx.arc(0, 0, sr * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 3 detached golden petals gliding lazily down on a warm breeze
+        if (!isStaticButterflies && t > 2.2) {
+          const petalVis = Math.min(1, (t - 2.2) / 1.5);
+          for (const dp of DRIFTING_PETALS) {
+            const cycle = (t * dp.speed + dp.phase) % 1;
+            const edgeFade = Math.sin(cycle * Math.PI);
+            const alpha = edgeFade * 0.78 * petalVis;
+            if (alpha <= 0.02) continue;
+            const px = cx + (dp.startX + Math.sin(cycle * Math.PI * 3 + dp.phase * 6) * dp.driftAmp) * unit;
+            const py = cy + (-0.42 + cycle * 0.88) * unit;
+            const pl = dp.size * unit;
+            const tumble = 0.32 + 0.68 * Math.abs(Math.cos(t * dp.tumbleRate + dp.phase * 5));
+
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(t * dp.spinRate + dp.phase * 4);
+            ctx.scale(1, tumble);
+            ctx.globalAlpha = alpha;
+            ctx.beginPath();
+            ctx.moveTo(-pl * 0.55, 0);
+            ctx.bezierCurveTo(-pl * 0.15, -pl * 0.38, pl * 0.32, -pl * 0.28, pl * 0.58, 0);
+            ctx.bezierCurveTo(pl * 0.32, pl * 0.28, -pl * 0.15, pl * 0.38, -pl * 0.55, 0);
+            ctx.closePath();
+            ctx.fillStyle = "#F4BA3B";
+            ctx.fill();
+            ctx.restore();
+          }
+        }
       }
 
       ctx.restore();
@@ -1490,15 +1646,34 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label="An animated wrapped florist bouquet of nine golden sunflowers, two buds, eucalyptus, and baby's breath tied with a champagne satin bow, with Monarch and Cream Swallowtail butterflies fluttering and perching around the blooms"
+        aria-label="An animated wrapped florist bouquet of nine golden sunflowers, two buds, eucalyptus, and baby's breath tied with a champagne satin bow, surrounded by twilight bokeh, twinkling gold sparkles, drifting petals, and Monarch and Cream Swallowtail butterflies"
         className="block w-full h-full cursor-pointer"
       />
+
+      {/* Soft twilight garden vignette + hairline gold corner frame echoing the cotton letterpress border */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(circle at 50% 50%, transparent 56%, rgba(6, 9, 7, 0.52) 100%)",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-3 sm:inset-5 rounded-[4px] border border-[#F4BA3B]/14"
+      >
+        <span className="absolute -top-px -left-px h-3.5 w-3.5 border-t border-l border-[#F4BA3B]/45" />
+        <span className="absolute -top-px -right-px h-3.5 w-3.5 border-t border-r border-[#F4BA3B]/45" />
+        <span className="absolute -bottom-px -left-px h-3.5 w-3.5 border-b border-l border-[#F4BA3B]/45" />
+        <span className="absolute -bottom-px -right-px h-3.5 w-3.5 border-b border-r border-[#F4BA3B]/45" />
+      </div>
 
       {started && (
         <button
           type="button"
           onClick={() => setPausedOverride(!isPaused)}
-          className="pressable hover-subtle absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 lg:top-4 lg:left-4 z-10 inline-flex items-center gap-2 rounded-full border border-[#2C3026] bg-[#171B15]/85 px-3.5 py-2 lg:py-1.5 text-xs font-medium text-[#A9A292] backdrop-blur-sm"
+          className="pressable hover-subtle absolute top-[max(1.25rem,env(safe-area-inset-top))] left-5 sm:top-7 sm:left-7 z-10 inline-flex items-center gap-2 rounded-full border border-[#2C3026] bg-[#171B15]/85 px-3.5 py-2 lg:py-1.5 text-xs font-medium text-[#A9A292] backdrop-blur-sm"
         >
           <span
             aria-hidden="true"

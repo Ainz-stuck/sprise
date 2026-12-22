@@ -41,16 +41,18 @@ body {
   pointer-events: none;
 }
 
-/* Editorial drop cap for the opening paragraph */
-.drop-cap::first-letter {
-  font-family: var(--font-display), Georgia, serif;
-  float: left;
-  font-size: 3.1rem;
-  line-height: 0.84;
-  padding-right: 0.48rem;
-  padding-top: 0.2rem;
-  color: var(--paper-ochre);
-  font-weight: 500;
+/* Classic stationery ruled lines locked to exact 2rem line-height */
+.stationery-ruled {
+  --letter-leading: 2rem;
+  line-height: var(--letter-leading);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--letter-leading) - 1px),
+    rgb(186 168 142 / 0.34) calc(var(--letter-leading) - 1px),
+    rgb(186 168 142 / 0.34) var(--letter-leading)
+  );
+  background-position: 0 0.22rem;
 }
 
 /* Embossed amber wax seal medallion */
