@@ -32,6 +32,7 @@ body {
 
 /* Tactile button press feedback (animate skill: 160ms custom ease-out, fine-pointer gated hover) */
 .pressable {
+  touch-action: manipulation;
   transition:
     transform 160ms var(--ease-out),
     background-color 180ms ease,
@@ -57,6 +58,7 @@ body {
 
 /* Opening curtain exit */
 .keepsake-curtain {
+  overscroll-behavior: none;
   opacity: 1;
   transform: scale(1);
   transition:
@@ -109,102 +111,104 @@ body {
   }
 }
 
-/* Scrollable letter: standard scrollbar-color + scroll shadows (Modern Web Guidance) */
-.letter-scroll {
-  --scrollbar-thumb: var(--sun-amber);
-  --scrollbar-track: transparent;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-  container-type: scroll-state;
-}
-
-@supports not (scrollbar-color: auto) {
+/* Desktop internal letter scroller: standard scrollbar-color + scroll shadows (Modern Web Guidance) */
+@media (min-width: 1024px) {
   .letter-scroll {
-    scrollbar-width: auto;
+    --scrollbar-thumb: var(--sun-amber);
+    --scrollbar-track: transparent;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    container-type: scroll-state;
   }
 
-  .letter-scroll::-webkit-scrollbar {
-    width: 8px;
+  @supports not (scrollbar-color: auto) {
+    .letter-scroll {
+      scrollbar-width: auto;
+    }
+
+    .letter-scroll::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .letter-scroll::-webkit-scrollbar-thumb {
+      background: var(--scrollbar-thumb);
+      border-radius: 9999px;
+    }
+
+    .letter-scroll::-webkit-scrollbar-track {
+      background: var(--scrollbar-track);
+    }
   }
 
-  .letter-scroll::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: 9999px;
-  }
-
-  .letter-scroll::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-  }
-}
-
-.letter-scroll::before,
-.letter-scroll::after {
-  content: "";
-  display: block;
-  position: sticky;
-  block-size: 1.5rem;
-  z-index: 1;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 200ms ease;
-}
-
-.letter-scroll::before {
-  inset-block-start: 0;
-  margin-block-end: -1.5rem;
-  background: linear-gradient(to bottom, var(--surface-paper), transparent);
-}
-
-.letter-scroll::after {
-  inset-block-end: 0;
-  margin-block-start: -1.5rem;
-  background: linear-gradient(to top, var(--surface-paper), transparent);
-}
-
-@container scroll-state(scrollable: block-start) {
-  .letter-scroll::before {
-    opacity: 1;
-  }
-}
-
-@container scroll-state(scrollable: block-end) {
-  .letter-scroll::after {
-    opacity: 1;
-  }
-}
-
-@supports not (container-type: scroll-state) {
   .letter-scroll::before,
   .letter-scroll::after {
-    animation: show-scroll-edge linear both;
-    animation-timeline: scroll();
+    content: "";
+    display: block;
+    position: sticky;
+    block-size: 1.5rem;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 200ms ease;
   }
 
   .letter-scroll::before {
-    animation-range: 0 2rem;
+    inset-block-start: 0;
+    margin-block-end: -1.5rem;
+    background: linear-gradient(to bottom, var(--surface-paper), transparent);
   }
 
   .letter-scroll::after {
-    animation-direction: reverse;
-    animation-range: calc(100% - 2rem) 100%;
+    inset-block-end: 0;
+    margin-block-start: -1.5rem;
+    background: linear-gradient(to top, var(--surface-paper), transparent);
+  }
+
+  @container scroll-state(scrollable: block-start) {
+    .letter-scroll::before {
+      opacity: 1;
+    }
+  }
+
+  @container scroll-state(scrollable: block-end) {
+    .letter-scroll::after {
+      opacity: 1;
+    }
+  }
+
+  @supports not (container-type: scroll-state) {
+    .letter-scroll::before,
+    .letter-scroll::after {
+      animation: show-scroll-edge linear both;
+      animation-timeline: scroll();
+    }
+
+    .letter-scroll::before {
+      animation-range: 0 2rem;
+    }
+
+    .letter-scroll::after {
+      animation-direction: reverse;
+      animation-range: calc(100% - 2rem) 100%;
+    }
+  }
+
+  @supports not ((container-type: scroll-state) or (animation-timeline: scroll())) {
+    .letter-scroll {
+      background:
+        linear-gradient(var(--surface-paper) 30%, transparent) top / 100% 2.5rem no-repeat local,
+        linear-gradient(transparent, var(--surface-paper) 70%) bottom / 100% 2.5rem no-repeat local,
+        linear-gradient(to bottom, rgb(14 19 15 / 0.55), transparent) top / 100% 1.25rem no-repeat,
+        linear-gradient(to top, rgb(14 19 15 / 0.55), transparent) bottom / 100% 1.25rem no-repeat,
+        var(--surface-paper);
+    }
   }
 }
 
 @keyframes show-scroll-edge {
   to {
     opacity: 1;
-  }
-}
-
-@supports not ((container-type: scroll-state) or (animation-timeline: scroll())) {
-  .letter-scroll {
-    background:
-      linear-gradient(var(--surface-paper) 30%, transparent) top / 100% 2.5rem no-repeat local,
-      linear-gradient(transparent, var(--surface-paper) 70%) bottom / 100% 2.5rem no-repeat local,
-      linear-gradient(to bottom, rgb(14 19 15 / 0.55), transparent) top / 100% 1.25rem no-repeat,
-      linear-gradient(to top, rgb(14 19 15 / 0.55), transparent) bottom / 100% 1.25rem no-repeat,
-      var(--surface-paper);
   }
 }
 

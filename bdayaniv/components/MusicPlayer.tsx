@@ -124,7 +124,7 @@ const MusicPlayer = forwardRef<MusicPlayerHandle, MusicPlayerProps>(
         {visible && (
           <aside
             aria-label="Background music"
-            className="fixed bottom-4 right-4 z-30 flex items-center gap-3 rounded-full border border-[#2C3026] bg-[#171B15]/95 px-4 py-2 shadow-lg backdrop-blur-sm"
+            className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-30 flex items-center gap-2.5 sm:gap-3 rounded-full border border-[#2C3026] bg-[#171B15]/95 px-3 py-1.5 sm:px-4 sm:py-2 shadow-lg backdrop-blur-sm"
           >
             <div
               aria-hidden="true"
@@ -137,7 +137,7 @@ const MusicPlayer = forwardRef<MusicPlayerHandle, MusicPlayerProps>(
               <span className="eq-bar w-[2.5px] h-full rounded-full bg-[#F4BA3B]" />
             </div>
 
-            <div className="leading-tight pr-1">
+            <div className="leading-tight pr-0.5 sm:pr-1">
               <p className="text-xs font-medium text-[#F3ECE0]">Cinderella</p>
               <p className="text-[11px] text-[#A9A292]">
                 {isMissing ? "Add cinderella.mp3 to play" : "Mac Miller"}
@@ -150,7 +150,7 @@ const MusicPlayer = forwardRef<MusicPlayerHandle, MusicPlayerProps>(
                   type="button"
                   onClick={togglePlay}
                   aria-label={isPlaying ? "Pause Cinderella" : "Play Cinderella"}
-                  className="pressable hover-subtle inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#2C3026] text-[#F3ECE0]"
+                  className="pressable hover-subtle inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-full border border-[#2C3026] text-[#F3ECE0]"
                 >
                   {isPlaying ? (
                     <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
@@ -168,7 +168,7 @@ const MusicPlayer = forwardRef<MusicPlayerHandle, MusicPlayerProps>(
                   type="button"
                   onClick={toggleMute}
                   aria-label={isMuted ? "Unmute music" : "Mute music"}
-                  className="pressable hover-subtle inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#2C3026] text-[#A9A292]"
+                  className="pressable hover-subtle inline-flex h-9 w-9 sm:h-7 sm:w-7 items-center justify-center rounded-full border border-[#2C3026] text-[#A9A292]"
                 >
                   {isMuted ? (
                     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

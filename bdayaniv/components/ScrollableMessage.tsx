@@ -37,7 +37,7 @@ export default function ScrollableMessage({
         tabIndex={0}
         aria-label={`Personal letter for ${letter.recipient}`}
         data-visible={revealed}
-        className="reveal-line reveal-delay-3 letter-scroll flex-1 min-h-0 px-6 py-7 sm:px-10 lg:px-12 lg:py-9 pb-24 lg:pb-24"
+        className="reveal-line reveal-delay-3 letter-scroll flex-1 min-h-0 px-6 py-7 sm:px-10 lg:px-12 lg:py-9 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-24"
       >
         <div className="max-w-[56ch] space-y-5 text-[15.5px] sm:text-base leading-[1.8] text-[#F3ECE0]/90">
           <p className="font-display text-xl sm:text-[22px] text-[#F4BA3B] leading-snug">

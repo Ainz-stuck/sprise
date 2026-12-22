@@ -334,6 +334,154 @@ export function inviteButterflyTo(
   });
 }
 
+// Pre-rendered wing-pair sprites (Monarch/Swallowtail x up/downstroke) avoid 16 gradient allocations per frame.
+const WING_SPRITE_BASE = 48;
+const WING_LEFT_PAD = 0.08;
+const WING_TOP_PAD = 1.02;
+const WING_WIDTH_MUL = 1.26;
+const WING_HEIGHT_MUL = 2.1;
+
+const wingSpriteCache = new Map<string, HTMLCanvasElement>();
+
+export function clearButterflyWingCache() {
+  wingSpriteCache.clear();
+}
+
+function getWingSprite(species: ButterflySpecies, isUpstroke: boolean): HTMLCanvasElement | null {
+  const key = `${species}-${isUpstroke ? "up" : "down"}`;
+  const existing = wingSpriteCache.get(key);
+  if (existing) return existing;
+
+  const s = WING_SPRITE_BASE;
+  const off = document.createElement("canvas");
+  off.width = Math.ceil(s * WING_WIDTH_MUL * 2);
+  off.height = Math.ceil(s * WING_HEIGHT_MUL * 2);
+  const wctx = off.getContext("2d");
+  if (!wctx) return null;
+
+  wctx.scale(2, 2);
+  wctx.translate(s * WING_LEFT_PAD, s * WING_TOP_PAD);
+
+  if (species === "monarch") {
+    const fwGrad = wctx.createRadialGradient(s * 0.32, -s * 0.26, s * 0.08, s * 0.45, -s * 0.25, s * 0.95);
+    if (isUpstroke) {
+      fwGrad.addColorStop(0, "#D98A36");
+      fwGrad.addColorStop(0.68, "#BD681C");
+      fwGrad.addColorStop(1, "#2A180C");
+    } else {
+      fwGrad.addColorStop(0, "#FFD166");
+      fwGrad.addColorStop(0.45, "#F29422");
+      fwGrad.addColorStop(0.84, "#C75410");
+      fwGrad.addColorStop(1, "#1D1008");
+    }
+
+    wctx.beginPath();
+    wctx.moveTo(0, -s * 0.08);
+    wctx.bezierCurveTo(s * 0.28, -s * 0.66, s * 0.88, -s * 0.88, s * 1.04, -s * 0.44);
+    wctx.bezierCurveTo(s * 1.08, -s * 0.14, s * 0.72, s * 0.08, s * 0.06, s * 0.08);
+    wctx.closePath();
+    wctx.fillStyle = fwGrad;
+    wctx.fill();
+    wctx.strokeStyle = "#1B0F07";
+    wctx.lineWidth = Math.max(1, s * 0.075);
+    wctx.stroke();
+
+    const hwGrad = wctx.createRadialGradient(s * 0.26, s * 0.26, s * 0.05, s * 0.34, s * 0.32, s * 0.72);
+    hwGrad.addColorStop(0, isUpstroke ? "#D68E3E" : "#F8B63E");
+    hwGrad.addColorStop(0.75, isUpstroke ? "#B5621A" : "#D66414");
+    hwGrad.addColorStop(1, "#1C1008");
+
+    wctx.beginPath();
+    wctx.moveTo(0, s * 0.06);
+    wctx.bezierCurveTo(s * 0.68, s * 0.06, s * 0.82, s * 0.56, s * 0.44, s * 0.76);
+    wctx.bezierCurveTo(s * 0.18, s * 0.82, s * 0.02, s * 0.52, 0, s * 0.28);
+    wctx.closePath();
+    wctx.fillStyle = hwGrad;
+    wctx.fill();
+    wctx.strokeStyle = "#1B0F07";
+    wctx.lineWidth = Math.max(0.9, s * 0.07);
+    wctx.stroke();
+
+    wctx.strokeStyle = "rgba(28, 16, 8, 0.78)";
+    wctx.lineWidth = Math.max(0.6, s * 0.028);
+    wctx.beginPath();
+    wctx.moveTo(s * 0.08, -s * 0.05);
+    wctx.quadraticCurveTo(s * 0.5, -s * 0.32, s * 0.9, -s * 0.4);
+    wctx.moveTo(s * 0.08, -s * 0.02);
+    wctx.quadraticCurveTo(s * 0.52, -s * 0.14, s * 0.92, -s * 0.16);
+    wctx.moveTo(s * 0.06, s * 0.14);
+    wctx.quadraticCurveTo(s * 0.38, s * 0.28, s * 0.54, s * 0.56);
+    wctx.moveTo(s * 0.04, s * 0.22);
+    wctx.quadraticCurveTo(s * 0.22, s * 0.44, s * 0.32, s * 0.68);
+    wctx.stroke();
+
+    wctx.fillStyle = "rgba(255, 244, 214, 0.9)";
+    const dots: Array<[number, number]> = [
+      [0.92, -0.44],
+      [0.95, -0.32],
+      [0.88, -0.2],
+      [0.54, 0.6],
+      [0.41, 0.69],
+    ];
+    for (const [dx, dy] of dots) {
+      wctx.beginPath();
+      wctx.arc(s * dx, s * dy, Math.max(0.7, s * 0.032), 0, Math.PI * 2);
+      wctx.fill();
+    }
+  } else {
+    const fwGrad = wctx.createRadialGradient(s * 0.3, -s * 0.24, s * 0.06, s * 0.48, -s * 0.25, s * 0.98);
+    fwGrad.addColorStop(0, isUpstroke ? "#E4D4B4" : "#FFF8E7");
+    fwGrad.addColorStop(0.65, isUpstroke ? "#CFB583" : "#F4DA95");
+    fwGrad.addColorStop(1, "#3B2816");
+
+    wctx.beginPath();
+    wctx.moveTo(0, -s * 0.06);
+    wctx.bezierCurveTo(s * 0.34, -s * 0.68, s * 0.92, -s * 0.92, s * 1.06, -s * 0.46);
+    wctx.bezierCurveTo(s * 1.04, -s * 0.12, s * 0.66, s * 0.1, s * 0.04, s * 0.08);
+    wctx.closePath();
+    wctx.fillStyle = fwGrad;
+    wctx.fill();
+    wctx.strokeStyle = "#2E1F11";
+    wctx.lineWidth = Math.max(0.9, s * 0.06);
+    wctx.stroke();
+
+    const hwGrad = wctx.createRadialGradient(s * 0.25, s * 0.25, s * 0.05, s * 0.34, s * 0.35, s * 0.78);
+    hwGrad.addColorStop(0, isUpstroke ? "#DEC99E" : "#FCF2DA");
+    hwGrad.addColorStop(0.75, isUpstroke ? "#C7A66E" : "#EBC773");
+    hwGrad.addColorStop(1, "#382514");
+
+    wctx.beginPath();
+    wctx.moveTo(0, s * 0.06);
+    wctx.bezierCurveTo(s * 0.64, s * 0.08, s * 0.78, s * 0.52, s * 0.46, s * 0.72);
+    wctx.lineTo(s * 0.52, s * 0.98);
+    wctx.lineTo(s * 0.38, s * 0.78);
+    wctx.bezierCurveTo(s * 0.18, s * 0.78, s * 0.02, s * 0.5, 0, s * 0.26);
+    wctx.closePath();
+    wctx.fillStyle = hwGrad;
+    wctx.fill();
+    wctx.strokeStyle = "#2E1F11";
+    wctx.lineWidth = Math.max(0.8, s * 0.055);
+    wctx.stroke();
+
+    wctx.strokeStyle = "rgba(42, 29, 18, 0.72)";
+    wctx.lineWidth = Math.max(0.7, s * 0.04);
+    wctx.beginPath();
+    wctx.moveTo(s * 0.36, -s * 0.46);
+    wctx.lineTo(s * 0.28, -s * 0.12);
+    wctx.moveTo(s * 0.62, -s * 0.6);
+    wctx.lineTo(s * 0.5, -s * 0.14);
+    wctx.stroke();
+
+    wctx.fillStyle = "rgba(218, 128, 38, 0.85)";
+    wctx.beginPath();
+    wctx.arc(s * 0.34, s * 0.58, Math.max(1, s * 0.065), 0, Math.PI * 2);
+    wctx.fill();
+  }
+
+  wingSpriteCache.set(key, off);
+  return off;
+}
+
 export function drawButterfly(
   ctx: CanvasRenderingContext2D,
   b: Butterfly,
@@ -351,7 +499,6 @@ export function drawButterfly(
   const depthScale = 0.78 + b.z * 0.3;
   const s = b.size * unit * depthScale;
 
-  // Smooth 3D wing foreshortening: perched butterflies pulse calmly, flying ones flap briskly
   const flapRaw =
     b.state === "perched"
       ? reducedMotion
@@ -364,7 +511,6 @@ export function drawButterfly(
   ctx.save();
   ctx.translate(px, py);
 
-  // Soft contact shadow when perched or near foreground blooms
   if (b.state === "perched" || b.z > 0.68) {
     ctx.save();
     ctx.translate(s * 0.14, s * 0.24);
@@ -379,140 +525,21 @@ export function drawButterfly(
 
   ctx.rotate(b.angle);
 
-  const drawWingPair = (side: -1 | 1) => {
-    ctx.save();
-    ctx.scale(side * wingSpread, 1);
-
-    if (b.species === "monarch") {
-      // Forewing (swept sculpted monarch silhouette)
-      const fwGrad = ctx.createRadialGradient(s * 0.32, -s * 0.26, s * 0.08, s * 0.45, -s * 0.25, s * 0.95);
-      if (isUpstroke) {
-        fwGrad.addColorStop(0, "#D98A36");
-        fwGrad.addColorStop(0.68, "#BD681C");
-        fwGrad.addColorStop(1, "#2A180C");
-      } else {
-        fwGrad.addColorStop(0, "#FFD166");
-        fwGrad.addColorStop(0.45, "#F29422");
-        fwGrad.addColorStop(0.84, "#C75410");
-        fwGrad.addColorStop(1, "#1D1008");
-      }
-
-      ctx.beginPath();
-      ctx.moveTo(0, -s * 0.08);
-      ctx.bezierCurveTo(s * 0.28, -s * 0.66, s * 0.88, -s * 0.88, s * 1.04, -s * 0.44);
-      ctx.bezierCurveTo(s * 1.08, -s * 0.14, s * 0.72, s * 0.08, s * 0.06, s * 0.08);
-      ctx.closePath();
-      ctx.fillStyle = fwGrad;
-      ctx.fill();
-      ctx.strokeStyle = "#1B0F07";
-      ctx.lineWidth = Math.max(1, s * 0.075);
-      ctx.stroke();
-
-      // Hindwing (rounded scalloped edge)
-      const hwGrad = ctx.createRadialGradient(s * 0.26, s * 0.26, s * 0.05, s * 0.34, s * 0.32, s * 0.72);
-      hwGrad.addColorStop(0, isUpstroke ? "#D68E3E" : "#F8B63E");
-      hwGrad.addColorStop(0.75, isUpstroke ? "#B5621A" : "#D66414");
-      hwGrad.addColorStop(1, "#1C1008");
-
-      ctx.beginPath();
-      ctx.moveTo(0, s * 0.06);
-      ctx.bezierCurveTo(s * 0.68, s * 0.06, s * 0.82, s * 0.56, s * 0.44, s * 0.76);
-      ctx.bezierCurveTo(s * 0.18, s * 0.82, s * 0.02, s * 0.52, 0, s * 0.28);
-      ctx.closePath();
-      ctx.fillStyle = hwGrad;
-      ctx.fill();
-      ctx.strokeStyle = "#1B0F07";
-      ctx.lineWidth = Math.max(0.9, s * 0.07);
-      ctx.stroke();
-
-      // Dark structural veins
-      ctx.strokeStyle = "rgba(28, 16, 8, 0.78)";
-      ctx.lineWidth = Math.max(0.6, s * 0.028);
-      ctx.beginPath();
-      ctx.moveTo(s * 0.08, -s * 0.05);
-      ctx.quadraticCurveTo(s * 0.5, -s * 0.32, s * 0.9, -s * 0.4);
-      ctx.moveTo(s * 0.08, -s * 0.02);
-      ctx.quadraticCurveTo(s * 0.52, -s * 0.14, s * 0.92, -s * 0.16);
-      ctx.moveTo(s * 0.06, s * 0.14);
-      ctx.quadraticCurveTo(s * 0.38, s * 0.28, s * 0.54, s * 0.56);
-      ctx.moveTo(s * 0.04, s * 0.22);
-      ctx.quadraticCurveTo(s * 0.22, s * 0.44, s * 0.32, s * 0.68);
-      ctx.stroke();
-
-      // Tiny ivory marginal dots along dark wing tip
-      ctx.fillStyle = "rgba(255, 244, 214, 0.9)";
-      const dots: Array<[number, number]> = [
-        [0.92, -0.44],
-        [0.95, -0.32],
-        [0.88, -0.2],
-        [0.54, 0.6],
-        [0.41, 0.69],
-      ];
-      for (const [dx, dy] of dots) {
-        ctx.beginPath();
-        ctx.arc(s * dx, s * dy, Math.max(0.7, s * 0.032), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else {
-      // Cream Swallowtail — luminous butter-ivory wings with tiger bars and hindwing tail
-      const fwGrad = ctx.createRadialGradient(s * 0.3, -s * 0.24, s * 0.06, s * 0.48, -s * 0.25, s * 0.98);
-      fwGrad.addColorStop(0, isUpstroke ? "#E4D4B4" : "#FFF8E7");
-      fwGrad.addColorStop(0.65, isUpstroke ? "#CFB583" : "#F4DA95");
-      fwGrad.addColorStop(1, "#3B2816");
-
-      ctx.beginPath();
-      ctx.moveTo(0, -s * 0.06);
-      ctx.bezierCurveTo(s * 0.34, -s * 0.68, s * 0.92, -s * 0.92, s * 1.06, -s * 0.46);
-      ctx.bezierCurveTo(s * 1.04, -s * 0.12, s * 0.66, s * 0.1, s * 0.04, s * 0.08);
-      ctx.closePath();
-      ctx.fillStyle = fwGrad;
-      ctx.fill();
-      ctx.strokeStyle = "#2E1F11";
-      ctx.lineWidth = Math.max(0.9, s * 0.06);
-      ctx.stroke();
-
-      // Swallowtail hindwing with delicate tail tip
-      const hwGrad = ctx.createRadialGradient(s * 0.25, s * 0.25, s * 0.05, s * 0.34, s * 0.35, s * 0.78);
-      hwGrad.addColorStop(0, isUpstroke ? "#DEC99E" : "#FCF2DA");
-      hwGrad.addColorStop(0.75, isUpstroke ? "#C7A66E" : "#EBC773");
-      hwGrad.addColorStop(1, "#382514");
-
-      ctx.beginPath();
-      ctx.moveTo(0, s * 0.06);
-      ctx.bezierCurveTo(s * 0.64, s * 0.08, s * 0.78, s * 0.52, s * 0.46, s * 0.72);
-      // Graceful swallowtail extension
-      ctx.lineTo(s * 0.52, s * 0.98);
-      ctx.lineTo(s * 0.38, s * 0.78);
-      ctx.bezierCurveTo(s * 0.18, s * 0.78, s * 0.02, s * 0.5, 0, s * 0.26);
-      ctx.closePath();
-      ctx.fillStyle = hwGrad;
-      ctx.fill();
-      ctx.strokeStyle = "#2E1F11";
-      ctx.lineWidth = Math.max(0.8, s * 0.055);
-      ctx.stroke();
-
-      // Delicate charcoal tiger bars across forewing
-      ctx.strokeStyle = "rgba(42, 29, 18, 0.72)";
-      ctx.lineWidth = Math.max(0.7, s * 0.04);
-      ctx.beginPath();
-      ctx.moveTo(s * 0.36, -s * 0.46);
-      ctx.lineTo(s * 0.28, -s * 0.12);
-      ctx.moveTo(s * 0.62, -s * 0.6);
-      ctx.lineTo(s * 0.5, -s * 0.14);
-      ctx.stroke();
-
-      // Warm dusty-amber hindwing eyespot
-      ctx.fillStyle = "rgba(218, 128, 38, 0.85)";
-      ctx.beginPath();
-      ctx.arc(s * 0.34, s * 0.58, Math.max(1, s * 0.065), 0, Math.PI * 2);
-      ctx.fill();
+  const sprite = getWingSprite(b.species, isUpstroke);
+  if (sprite) {
+    for (const side of [-1, 1] as const) {
+      ctx.save();
+      ctx.scale(side * wingSpread, 1);
+      ctx.drawImage(
+        sprite,
+        -s * WING_LEFT_PAD,
+        -s * WING_TOP_PAD,
+        s * WING_WIDTH_MUL,
+        s * WING_HEIGHT_MUL
+      );
+      ctx.restore();
     }
-
-    ctx.restore();
-  };
-
-  drawWingPair(-1);
-  drawWingPair(1);
+  }
 
   // Fuzzy dark espresso thorax + tapered abdomen
   ctx.fillStyle = "#1E1209";
