@@ -13,6 +13,19 @@ interface MusicPlayerProps {
 const TARGET_VOLUME = 0.65;
 const FADE_DURATION_MS = 2000;
 
+export function computeFadeVolume(
+  now: number,
+  start: number,
+  durationMs: number,
+  targetVolume: number
+): number {
+  if (!Number.isFinite(now) || !Number.isFinite(start) || durationMs <= 0) {
+    return 0;
+  }
+  const progress = Math.max(0, Math.min(1, (now - start) / durationMs));
+  return Math.max(0, Math.min(1, progress * targetVolume));
+}
+
 const MusicPlayer = forwardRef<MusicPlayerHandle, MusicPlayerProps>(
   function MusicPlayer({ visible }, ref) {
     const audioRef = useRef<HTMLAudioElement>(null);
@@ -32,11 +45,11 @@ const MusicPlayer = forwardRef<MusicPlayerHandle, MusicPlayerProps>(
     const fadeVolumeIn = (audio: HTMLAudioElement) => {
       cancelFade();
       audio.volume = 0;
-      const start = performance.now();
+      let start: number | null = null;
       const step = (now: number) => {
-        const progress = Math.min(1, (now - start) / FADE_DURATION_MS);
-        audio.volume = progress * TARGET_VOLUME;
-        if (progress < 1 && !audio.paused) {
+        if (start === null) start = now;
+        audio.volume = computeFadeVolume(now, start, FADE_DURATION_MS, TARGET_VOLUME);
+        if (now - start < FADE_DURATION_MS && !audio.paused) {
           fadeRafRef.current = requestAnimationFrame(step);
         } else {
           fadeRafRef.current = null;

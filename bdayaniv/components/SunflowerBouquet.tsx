@@ -1412,7 +1412,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
     ro.observe(container);
 
     let rafId: number | null = null;
-    let lastNow = performance.now();
+    let lastNow: number | null = null;
 
     const shouldRun = () =>
       startedRef.current && !pausedRef.current && isVisible && !document.hidden;
@@ -1422,7 +1422,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
         rafId = null;
         return;
       }
-      const dt = Math.min(0.05, (now - lastNow) / 1000);
+      const dt = lastNow === null ? 0 : Math.max(0, Math.min(0.05, (now - lastNow) / 1000));
       lastNow = now;
       elapsedRef.current += dt;
       stepButterflies(butterflies, tapPollen, livePerches, dt, elapsedRef.current);
@@ -1433,7 +1433,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
     const syncLoop = () => {
       if (shouldRun()) {
         if (rafId === null) {
-          lastNow = performance.now();
+          lastNow = null;
           rafId = requestAnimationFrame(loop);
         }
       } else {
@@ -1441,6 +1441,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
           cancelAnimationFrame(rafId);
           rafId = null;
         }
+        lastNow = null;
         drawFrame(elapsedRef.current);
       }
     };
