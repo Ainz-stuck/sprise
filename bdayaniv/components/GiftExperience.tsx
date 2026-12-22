@@ -16,6 +16,7 @@ export default function GiftExperience({ letter }: GiftExperienceProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const handleOpen = () => {
+    if (opened) return;
     setOpened(true);
     // Trigger playback synchronously inside the click gesture for Safari/iOS autoplay compliance.
     musicRef.current?.startWithFade();

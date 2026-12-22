@@ -48,6 +48,11 @@ const MusicPlayer = forwardRef<MusicPlayerHandle, MusicPlayerProps>(
     const startPlayback = () => {
       const audio = audioRef.current;
       if (!audio || isMissing) return;
+      // Catch 404s that occurred before React hydrated the onError listener.
+      if (audio.error) {
+        setIsMissing(true);
+        return;
+      }
       audio.muted = isMuted;
       if (!isMuted) {
         audio.volume = 0;
@@ -63,6 +68,9 @@ const MusicPlayer = forwardRef<MusicPlayerHandle, MusicPlayerProps>(
           })
           .catch(() => {
             setIsPlaying(false);
+            if (audio.error) {
+              setIsMissing(true);
+            }
           });
       }
     };

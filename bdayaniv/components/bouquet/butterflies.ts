@@ -32,6 +32,8 @@ export interface Butterfly {
   flightT: number;
   flightDuration: number;
   targetPerchId: number | null;
+  perchOffsetX: number;
+  perchOffsetY: number;
   shouldPerch: boolean;
   perchTimer: number;
   perchDuration: number;
@@ -83,14 +85,19 @@ function pickNextFlight(
     b.endZ = explicitTarget.z;
     b.targetPerchId = explicitTarget.perchId;
     b.shouldPerch = explicitTarget.shouldPerch;
+    const p = explicitTarget.perchId !== null ? perches.find((pt) => pt.id === explicitTarget.perchId) : null;
+    b.perchOffsetX = p ? b.endX - p.x : 0;
+    b.perchOffsetY = p ? b.endY - p.y : 0;
   } else {
     const wantsPerch = Math.random() < 0.48 && perches.length > 0;
     if (wantsPerch) {
       const candidates = perches.filter((p) => p.id !== avoidPerchId);
       const chosen = candidates[Math.floor(Math.random() * candidates.length)] ?? perches[0];
       const rimAngle = rand(-Math.PI * 0.85, -Math.PI * 0.15);
-      b.endX = chosen.x + Math.cos(rimAngle) * chosen.radius * 0.65;
-      b.endY = chosen.y + Math.sin(rimAngle) * chosen.radius * 0.55;
+      b.perchOffsetX = Math.cos(rimAngle) * chosen.radius * 0.65;
+      b.perchOffsetY = Math.sin(rimAngle) * chosen.radius * 0.55;
+      b.endX = chosen.x + b.perchOffsetX;
+      b.endY = chosen.y + b.perchOffsetY;
       b.endZ = Math.min(1.12, chosen.z + 0.14);
       b.targetPerchId = chosen.id;
       b.shouldPerch = true;
@@ -100,6 +107,8 @@ function pickNextFlight(
       b.endY = rand(-0.42, 0.08);
       b.endZ = Math.random() < 0.38 ? rand(0.28, 0.56) : rand(0.74, 1.12);
       b.targetPerchId = null;
+      b.perchOffsetX = 0;
+      b.perchOffsetY = 0;
       b.shouldPerch = false;
     }
   }
@@ -136,8 +145,10 @@ export function createButterflies(perches: PerchTarget[], reducedMotion: boolean
   return specs.map((s, idx) => {
     const restPerch = perches[s.restIdx % Math.max(1, perches.length)];
     const resting = reducedMotion && idx < 3 && restPerch;
-    const bx = resting ? restPerch.x + (idx === 1 ? -0.03 : 0.035) : s.entryX;
-    const by = resting ? restPerch.y - restPerch.radius * 0.45 : s.entryY;
+    const restOffX = idx === 1 ? -0.03 : 0.035;
+    const restOffY = restPerch ? -restPerch.radius * 0.45 : 0;
+    const bx = resting ? restPerch.x + restOffX : s.entryX;
+    const by = resting ? restPerch.y + restOffY : s.entryY;
     const bz = resting ? restPerch.z + 0.14 : s.entryZ;
 
     const b: Butterfly = {
@@ -162,6 +173,8 @@ export function createButterflies(perches: PerchTarget[], reducedMotion: boolean
       flightT: 0,
       flightDuration: 3.2,
       targetPerchId: restPerch ? restPerch.id : null,
+      perchOffsetX: resting ? restOffX : 0,
+      perchOffsetY: resting ? restOffY : 0,
       shouldPerch: idx < 2,
       perchTimer: 0,
       perchDuration: 4.5,
@@ -181,6 +194,23 @@ export function createButterflies(perches: PerchTarget[], reducedMotion: boolean
   });
 }
 
+export function parkButterfliesOnPerches(butterflies: Butterfly[], perches: PerchTarget[]) {
+  const restIndices = [8, 3, 5];
+  butterflies.forEach((b, idx) => {
+    if (idx >= restIndices.length || perches.length === 0) return;
+    const p = perches[restIndices[idx] % perches.length];
+    b.state = "perched";
+    b.targetPerchId = p.id;
+    b.perchOffsetX = idx === 1 ? -0.03 : 0.035;
+    b.perchOffsetY = -p.radius * 0.45;
+    b.x = p.x + b.perchOffsetX;
+    b.y = p.y + b.perchOffsetY;
+    b.z = Math.min(1.12, p.z + 0.14);
+    b.angle = idx % 2 === 0 ? -0.45 : 0.55;
+    b.perchTimer = 0;
+  });
+}
+
 export function stepButterflies(
   butterflies: Butterfly[],
   tapPollen: TapPollen[],
@@ -193,11 +223,11 @@ export function stepButterflies(
 
     if (b.state === "perched") {
       b.perchTimer += dt;
-      // Follow subtle bloom sway while perched
+      // Stay anchored to the exact landing petal while swaying with the bloom.
       const p = perches.find((pt) => pt.id === b.targetPerchId);
       if (p) {
-        b.x += (p.x + Math.cos(b.angle) * p.radius * 0.35 - b.x) * Math.min(1, dt * 4);
-        b.y += (p.y - p.radius * 0.42 - b.y) * Math.min(1, dt * 4);
+        b.x = p.x + b.perchOffsetX;
+        b.y = p.y + b.perchOffsetY;
       }
       // Calm resting wing pulse
       b.flapPhase += dt * 1.75;

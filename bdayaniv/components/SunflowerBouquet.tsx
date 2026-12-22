@@ -8,6 +8,7 @@ import {
   drawTapPollen,
   inviteButterflyTo,
   nudgeNearPointer,
+  parkButterfliesOnPerches,
   stepButterflies,
   type Butterfly,
   type PerchTarget,
@@ -69,7 +70,6 @@ interface EucalyptusSpec {
   ctrlY: number;
   pairs: number;
   leafSize: number;
-  phase: number;
 }
 
 interface BabysBreathSpec {
@@ -124,10 +124,10 @@ const LEAVES: LeafSpec[] = [
 
 // Powdery sage silver-dollar eucalyptus branches framing the bouquet silhouette
 const EUCALYPTUS: EucalyptusSpec[] = [
-  { baseX: -0.05, baseY: 0.08, ctrlX: -0.26, ctrlY: -0.1, tipX: -0.38, tipY: -0.35, pairs: 6, leafSize: 0.036, phase: 0.8 },
-  { baseX: 0.05, baseY: 0.08, ctrlX: 0.27, ctrlY: -0.09, tipX: 0.39, tipY: -0.34, pairs: 6, leafSize: 0.036, phase: 2.3 },
-  { baseX: -0.02, baseY: 0.04, ctrlX: -0.16, ctrlY: -0.25, tipX: -0.24, tipY: -0.43, pairs: 5, leafSize: 0.032, phase: 4.1 },
-  { baseX: 0.03, baseY: 0.04, ctrlX: 0.18, ctrlY: -0.24, tipX: 0.27, tipY: -0.42, pairs: 5, leafSize: 0.032, phase: 5.2 },
+  { baseX: -0.05, baseY: 0.08, ctrlX: -0.26, ctrlY: -0.1, tipX: -0.38, tipY: -0.35, pairs: 6, leafSize: 0.036 },
+  { baseX: 0.05, baseY: 0.08, ctrlX: 0.27, ctrlY: -0.09, tipX: 0.39, tipY: -0.34, pairs: 6, leafSize: 0.036 },
+  { baseX: -0.02, baseY: 0.04, ctrlX: -0.16, ctrlY: -0.25, tipX: -0.24, tipY: -0.43, pairs: 5, leafSize: 0.032 },
+  { baseX: 0.03, baseY: 0.04, ctrlX: 0.18, ctrlY: -0.24, tipX: 0.27, tipY: -0.42, pairs: 5, leafSize: 0.032 },
 ];
 
 // Airy gypsophila (baby's breath) sprays tucked between blooms and around the edge
@@ -219,6 +219,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
   const pointerTargetRef = useRef({ x: 0, y: 0 });
   const pointerCurrentRef = useRef({ x: 0, y: 0 });
   const syncLoopRef = useRef<(() => void) | null>(null);
+  const parkButterfliesRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     startedRef.current = started;
@@ -230,6 +231,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
     reducedMotionRef.current = prefersReducedMotion;
     if (prefersReducedMotion) {
       elapsedRef.current = Math.max(elapsedRef.current, 4.4);
+      parkButterfliesRef.current?.();
     }
     syncLoopRef.current?.();
   }, [prefersReducedMotion]);
@@ -725,16 +727,12 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
     const paintSunflowerHead = (
       target: CanvasRenderingContext2D,
       spec: BloomSpec,
-      r: number,
-      bloomProgress: number,
-      lightX: number,
-      lightY: number,
-      duskWarmth: number
+      r: number
     ) => {
       // Soft warm candlelight petal aura
       const aura = target.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.42);
-      aura.addColorStop(0, `rgba(244, 186, 59, ${(0.14 + duskWarmth * 0.06) * bloomProgress})`);
-      aura.addColorStop(0.6, `rgba(201, 122, 26, ${0.04 * bloomProgress})`);
+      aura.addColorStop(0, "rgba(244, 186, 59, 0.17)");
+      aura.addColorStop(0.6, "rgba(201, 122, 26, 0.04)");
       aura.addColorStop(1, "rgba(201, 122, 26, 0)");
       target.fillStyle = aura;
       target.beginPath();
@@ -769,19 +767,18 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       ];
 
       const discR = r * 0.42;
-      const cupFactor = 0.95 - duskWarmth * 0.04;
 
       layers.forEach((layer, layerIdx) => {
         for (let i = 0; i < layer.count; i++) {
           const jitter = (seeded(spec.id * 97 + layerIdx * 31 + i) - 0.5) * 0.095;
           const a = (i / layer.count) * Math.PI * 2 + spec.rotOffset + layer.offset + jitter;
           const lenJitter = 0.9 + seeded(spec.id * 53 + layerIdx * 19 + i) * 0.2;
-          const pLen = layer.len * lenJitter * cupFactor * (0.42 + 0.58 * bloomProgress);
+          const pLen = layer.len * lenJitter * 0.93;
           const pWid = layer.wid * (0.86 + seeded(spec.id * 41 + i) * 0.24);
           // Subtle asymmetric organic tip curl so petals feel alive, not stamped
           const curl = (seeded(spec.id * 71 + layerIdx * 17 + i) - 0.5) * pWid * 0.65;
 
-          const dirLight = Math.cos(a) * lightX + Math.sin(a) * lightY;
+          const dirLight = Math.cos(a) * 0.25 - Math.sin(a) * 0.5;
           const sheen = Math.max(0, dirLight) * 0.24;
 
           target.save();
@@ -1206,21 +1203,35 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
         });
       }
 
-      // 2 half-open sunflower buds on the bouquet shoulders
+      // 2 half-open sunflower buds on the bouquet shoulders (stems grow smoothly with budProg)
       BUDS.forEach((bud) => {
         const budProg = isActive ? easeOutCubic((t - bud.delay) / 1.2) : 0;
         if (budProg <= 0.01) return;
         const sway = Math.sin(t * 1.1 + bud.phase) * unit * 0.008;
-        const bx = cx + bud.x * unit + sway;
-        const by = cy + bud.y * unit;
+        const p0x = knotX;
+        const p0y = knotY - unit * 0.06;
+        const p2x = cx + bud.x * unit + sway;
+        const p2y = cy + bud.y * unit;
+        const p1x = cx + bud.stemBend * unit;
+        const p1y = (knotY + p2y) * 0.5;
+
+        const segs = 10;
         ctx.beginPath();
-        ctx.moveTo(knotX, knotY - unit * 0.06);
-        ctx.quadraticCurveTo(cx + bud.stemBend * unit, (knotY + by) * 0.5, bx, by);
+        ctx.moveTo(p0x, p0y);
+        for (let s = 1; s <= segs; s++) {
+          const [sx, sy] = quadBezierPoint(p0x, p0y, p1x, p1y, p2x, p2y, (s / segs) * budProg);
+          ctx.lineTo(sx, sy);
+        }
         ctx.strokeStyle = "#315B29";
         ctx.lineWidth = Math.max(2, unit * 0.0075);
+        ctx.lineCap = "round";
         ctx.stroke();
-        drawSunflowerBud(bx, by, bud.angle + sway * 0.01, bud.size * unit, budProg);
+
+        const [curBx, curBy] = quadBezierPoint(p0x, p0y, p1x, p1y, p2x, p2y, budProg);
+        drawSunflowerBud(curBx, curBy, bud.angle + sway * 0.01, bud.size * unit, budProg);
       });
+
+      const isStaticButterflies = reducedMotionRef.current && pausedRef.current;
 
       // Layer 3: Back & mid-tier sunflowers (z < 0.62)
       computed
@@ -1246,7 +1257,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       if (isActive) {
         butterflies
           .filter((b) => b.z < 0.65)
-          .forEach((b) => drawButterfly(ctx, b, cx, cy, unit, t, reducedMotionRef.current));
+          .forEach((b) => drawButterfly(ctx, b, cx, cy, unit, t, isStaticButterflies));
       }
 
       // Layer 5: Foreground heart leaves, wisps of baby's breath, and hero sunflowers (z >= 0.62)
@@ -1298,10 +1309,14 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
           );
         });
 
-      // Layer 6: Pre-baked front diagonal kraft wrap collar + hand-tied double-loop champagne satin bow
+      // Layer 6: Pre-baked front diagonal kraft wrap collar (scaled in sync with backWrapCanvas) + bow
       if (frontWrapCanvas && wrapGrowth > 0.01) {
+        const ws = 0.86 + 0.14 * wrapGrowth;
         ctx.save();
         ctx.globalAlpha = Math.min(1, wrapGrowth * 1.4);
+        ctx.translate(cx, knotY);
+        ctx.scale(ws, ws);
+        ctx.translate(-cx, -knotY);
         ctx.drawImage(frontWrapCanvas, 0, 0, width, height);
         ctx.restore();
       }
@@ -1311,7 +1326,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
       if (isActive) {
         butterflies
           .filter((b) => b.z >= 0.65)
-          .forEach((b) => drawButterfly(ctx, b, cx, cy, unit, t, reducedMotionRef.current));
+          .forEach((b) => drawButterfly(ctx, b, cx, cy, unit, t, isStaticButterflies));
 
         drawTapPollen(ctx, tapPollen, cx, cy, unit);
 
@@ -1348,13 +1363,13 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
         off.width = Math.max(1, Math.ceil(size * dpr));
         off.height = Math.max(1, Math.ceil(size * dpr));
         const offCtx = off.getContext("2d");
-        if (offCtx) {
-          offCtx.scale(dpr, dpr);
-          offCtx.translate(size / 2, size / 2);
-          paintSunflowerHead(offCtx, spec, r, 1, 0.25, -0.5, 0.5);
-          headCache.set(spec.id, { canvas: off, size });
+          if (offCtx) {
+            offCtx.scale(dpr, dpr);
+            offCtx.translate(size / 2, size / 2);
+            paintSunflowerHead(offCtx, spec, r);
+            headCache.set(spec.id, { canvas: off, size });
+          }
         }
-      }
 
       backWrapCanvas = makeLayerCanvas((lctx) => paintBackWrap(lctx, cx, cy, unit));
       frontWrapCanvas = makeLayerCanvas((lctx) => paintFrontWrap(lctx, cx, cy, unit));
@@ -1372,9 +1387,16 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
     };
 
     const resize = () => {
-      width = container.clientWidth;
-      height = container.clientHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, width < 640 ? 1.75 : 2);
+      const nextW = container.clientWidth;
+      const nextH = container.clientHeight;
+      const nextDpr = Math.min(window.devicePixelRatio || 1, nextW < 640 ? 1.75 : 2);
+      // Skip redundant rebuild when ResizeObserver fires its initial callback with unchanged bounds.
+      if (nextW === width && nextH === height && nextDpr === dpr && headCache.size > 0) {
+        return;
+      }
+      width = nextW;
+      height = nextH;
+      dpr = nextDpr;
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       canvas.style.width = `${width}px`;
@@ -1436,10 +1458,12 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
     const onVisibilityChange = () => syncLoop();
     document.addEventListener("visibilitychange", onVisibilityChange);
 
+    parkButterfliesRef.current = () => parkButterfliesOnPerches(butterflies, livePerches);
     syncLoopRef.current = syncLoop;
     syncLoop();
 
     return () => {
+      parkButterfliesRef.current = null;
       syncLoopRef.current = null;
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
