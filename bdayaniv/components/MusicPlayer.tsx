@@ -49,6 +49,9 @@ const MusicPlayer = forwardRef<MusicPlayerHandle, MusicPlayerProps>(
       const audio = audioRef.current;
       if (!audio || isMissing) return;
       audio.muted = isMuted;
+      if (!isMuted) {
+        audio.volume = 0;
+      }
       const playPromise = audio.play();
       if (playPromise !== undefined) {
         playPromise
@@ -91,6 +94,14 @@ const MusicPlayer = forwardRef<MusicPlayerHandle, MusicPlayerProps>(
       if (!audio || isMissing) return;
       const next = !isMuted;
       audio.muted = next;
+      // Restore volume if muted before the initial fade-in ran.
+      if (!next && audio.volume === 0) {
+        if (audio.paused) {
+          audio.volume = TARGET_VOLUME;
+        } else {
+          fadeVolumeIn(audio);
+        }
+      }
       setIsMuted(next);
     };
 

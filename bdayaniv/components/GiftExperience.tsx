@@ -27,7 +27,7 @@ export default function GiftExperience({ letter }: GiftExperienceProps) {
   return (
     <div className="relative min-h-dvh bg-[#0E130F] text-[#F3ECE0]">
       <main
-        aria-hidden={!opened}
+        inert={!opened}
         className="grid min-h-dvh grid-cols-1 lg:h-dvh lg:overflow-hidden lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]"
       >
         <section aria-label="Sunflower bouquet" className="min-h-0">
@@ -45,7 +45,7 @@ export default function GiftExperience({ letter }: GiftExperienceProps) {
 
       <div
         data-opened={opened}
-        aria-hidden={opened}
+        inert={opened}
         className="keepsake-curtain fixed inset-0 z-40 flex flex-col items-center justify-center bg-[#0E130F] px-6 text-center"
       >
         <div
@@ -68,7 +68,6 @@ export default function GiftExperience({ letter }: GiftExperienceProps) {
 
           <button
             type="button"
-            tabIndex={opened ? -1 : 0}
             onClick={handleOpen}
             className="pressable hover-gold mt-8 rounded-full bg-[#F4BA3B] px-7 py-3 text-sm font-medium text-[#0E130F]"
           >

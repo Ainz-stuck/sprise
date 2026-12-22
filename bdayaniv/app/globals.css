@@ -3,9 +3,7 @@
 :root {
   --ground: #0e130f;
   --surface-paper: #171b15;
-  --border-hairline: #2c3026;
   --ink-primary: #f3ece0;
-  --ink-muted: #a9a292;
   --sun-gold: #f4ba3b;
   --sun-amber: #c97a1a;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -13,8 +11,6 @@
 }
 
 @theme inline {
-  --color-background: var(--ground);
-  --color-foreground: var(--ink-primary);
   --font-display: var(--font-display);
   --font-sans: var(--font-sans);
 }
