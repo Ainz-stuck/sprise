@@ -99,7 +99,7 @@ export default function GiftExperience({ letter }: GiftExperienceProps) {
         className="grid min-h-dvh grid-cols-1 lg:h-dvh lg:overflow-hidden lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]"
       >
         <section aria-label="Sunflower bouquet" className="min-h-0">
-          <SunflowerBouquet started={opened} />
+          <SunflowerBouquet started={opened} recipient={letter.recipient} />
         </section>
 
         <ScrollableMessage
