@@ -39,10 +39,5 @@ declare module "gifenc" {
     format?: "rgb565" | "rgb444" | "rgba4444"
   ): Uint8Array;
 
-  const gifencDefault: {
-    GIFEncoder: typeof GIFEncoder;
-    quantize: typeof quantize;
-    applyPalette: typeof applyPalette;
-  };
-  export default gifencDefault;
+  export default GIFEncoder;
 }

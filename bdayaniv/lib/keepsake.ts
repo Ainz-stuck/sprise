@@ -58,3 +58,41 @@ export function computeBouquetMetrics(
   const unit = Math.min(width * (mobile ? 1.02 : 0.92), height * (mobile ? 0.94 : 0.92));
   return { unit, cx: width * 0.5, cy: height * 0.52 };
 }
+
+export interface GifencApi {
+  GIFEncoder: () => {
+    writeFrame: (
+      index: Uint8Array,
+      width: number,
+      height: number,
+      opts?: { palette?: number[][]; delay?: number; repeat?: number }
+    ) => void;
+    finish: () => void;
+    bytes: () => Uint8Array;
+  };
+  quantize: (
+    rgba: Uint8ClampedArray | Uint8Array,
+    maxColors: number,
+    opts?: { format?: "rgb565" | "rgb444" | "rgba4444" }
+  ) => number[][];
+  applyPalette: (
+    rgba: Uint8ClampedArray | Uint8Array,
+    palette: number[][],
+    format?: "rgb565" | "rgb444" | "rgba4444"
+  ) => Uint8Array;
+}
+
+export function resolveGifenc(mod: unknown): GifencApi {
+  const m = mod as Partial<GifencApi> & { default?: Partial<GifencApi> };
+  // In gifenc.esm.js, default is the GIFEncoder function itself, while named exports live on mod.
+  const api = typeof m?.GIFEncoder === "function" ? m : m?.default;
+  if (
+    !api ||
+    typeof api.GIFEncoder !== "function" ||
+    typeof api.quantize !== "function" ||
+    typeof api.applyPalette !== "function"
+  ) {
+    throw new Error("GIF encoder module failed to load.");
+  }
+  return api as GifencApi;
+}

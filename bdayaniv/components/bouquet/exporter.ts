@@ -1,3 +1,4 @@
+import { resolveGifenc } from "@/lib/keepsake";
 import { stepButterflies } from "@/components/bouquet/butterflies";
 import { createBouquetRenderer } from "@/components/bouquet/renderer";
 
@@ -152,8 +153,7 @@ export async function exportBouquetGif(
 ): Promise<Blob> {
   await document.fonts?.ready;
   const displayFont = getDisplayFontFamily();
-  const gifMod = await import("gifenc");
-  const { GIFEncoder, quantize, applyPalette } = gifMod.default ?? gifMod;
+  const { GIFEncoder, quantize, applyPalette } = resolveGifenc(await import("gifenc"));
 
   const canvas = document.createElement("canvas");
   canvas.width = GIF_WIDTH;
@@ -274,6 +274,6 @@ export async function deliverKeepsakeFile(
   document.body.appendChild(link);
   link.click();
   link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
   return "downloaded";
 }
