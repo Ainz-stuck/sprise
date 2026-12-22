@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import "./globals.css";
+
+const fraunces = Fraunces({
+  variable: "--font-display",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-sans",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "For Marielle — Happy Birthday & Anniversary",
+  description:
+    "A twilight sunflower bouquet and birthday & anniversary letter for Marielle.",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html
+      lang="en"
+      className={`${fraunces.variable} ${plusJakartaSans.variable} h-full antialiased`}
+    >
+      <body className="min-h-full bg-[#0E130F] text-[#F3ECE0] font-sans selection:bg-[#F4BA3B]/30 selection:text-[#F3ECE0]">
+        {children}
+      </body>
+    </html>
+  );
+}
