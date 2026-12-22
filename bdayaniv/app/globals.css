@@ -89,6 +89,77 @@ body {
   transform: scale(0.94);
 }
 
+/* Smooth PIN tray reveal & gentle wrong-PIN shake */
+.pin-panel {
+  animation: pin-reveal 260ms var(--ease-out) both;
+}
+
+@keyframes pin-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-panel {
+    animation-name: pin-fade;
+  }
+}
+
+@keyframes pin-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pin-shake {
+    animation: pin-shake 340ms var(--ease-out);
+  }
+
+  .pin-caret {
+    animation: pin-blink 1050ms steps(2, start) infinite;
+  }
+}
+
+@keyframes pin-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes pin-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--sun-gold);
   outline-offset: 2px;
