@@ -36,9 +36,14 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: "For Marielle — Happy Birthday & Monthsary",
-  description:
-    "A twilight sunflower bouquet and birthday & monthsary letter for Marielle.",
+  title: "For Marielle",
+  description: "Something waiting inside for you.",
+  robots: { index: false, follow: false },
+  openGraph: {
+    title: "For Marielle",
+    description: "Something waiting inside for you.",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -39,6 +39,3 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-# local audio (remove this line only if deploying from a private repo)
-public/audio/*.mp3
