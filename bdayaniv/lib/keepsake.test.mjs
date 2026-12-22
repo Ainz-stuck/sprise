@@ -40,8 +40,9 @@ test("computeFadeVolume clamps strictly to [0, 1]", () => {
 });
 
 test("computeBouquetDpr and computeBouquetMetrics optimize mobile HD and 4:5 export framing", () => {
-  assert.equal(computeBouquetDpr(390, 3), 2.5);
-  assert.equal(computeBouquetDpr(1280, 3), 2.25);
+  assert.equal(computeBouquetDpr(390, 3), 3);
+  assert.equal(computeBouquetDpr(390, 4), 3);
+  assert.equal(computeBouquetDpr(1280, 3), 2);
   assert.equal(computeBouquetDpr(390, 1.5), 1.5);
   assert.equal(computeBouquetDpr(390, Number.NaN), 1);
 

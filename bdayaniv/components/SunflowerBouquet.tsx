@@ -177,16 +177,22 @@ export default function SunflowerBouquet({ started, recipient }: SunflowerBouque
     };
 
     const resize = () => {
-      const nextW = container.clientWidth;
-      const nextH = container.clientHeight;
+      const rect = container.getBoundingClientRect();
+      const nextW = rect.width;
+      const nextH = rect.height;
+      if (nextW < 2 || nextH < 2) return;
       const nextDpr = computeBouquetDpr(nextW, window.devicePixelRatio || 1);
-      if (!renderer.resize(nextW, nextH, nextDpr, false)) {
+      const pixelW = Math.max(1, Math.round(nextW * nextDpr));
+      const pixelH = Math.max(1, Math.round(nextH * nextDpr));
+      if (
+        !renderer.resize(nextW, nextH, nextDpr, false) &&
+        canvas.width === pixelW &&
+        canvas.height === pixelH
+      ) {
         return;
       }
-      canvas.width = Math.max(1, Math.floor(nextW * nextDpr));
-      canvas.height = Math.max(1, Math.floor(nextH * nextDpr));
-      canvas.style.width = `${nextW}px`;
-      canvas.style.height = `${nextH}px`;
+      canvas.width = pixelW;
+      canvas.height = pixelH;
     };
 
     resize();

@@ -327,11 +327,11 @@ export function createBouquetRenderer(initialReducedMotion: boolean): BouquetRen
     paint: (lctx: CanvasRenderingContext2D) => void
   ): HTMLCanvasElement | null => {
     const off = document.createElement("canvas");
-    off.width = Math.max(1, Math.floor(width * dpr));
-    off.height = Math.max(1, Math.floor(height * dpr));
+    off.width = Math.max(1, Math.round(width * dpr));
+    off.height = Math.max(1, Math.round(height * dpr));
     const lctx = off.getContext("2d");
     if (!lctx) return null;
-    lctx.scale(dpr, dpr);
+    lctx.setTransform(off.width / width, 0, 0, off.height / height, 0, 0);
     lctx.imageSmoothingEnabled = true;
     lctx.imageSmoothingQuality = "high";
     paint(lctx);
@@ -746,8 +746,8 @@ export function createBouquetRenderer(initialReducedMotion: boolean): BouquetRen
           target.fill();
         }
 
-        target.strokeStyle = "rgba(115, 50, 6, 0.2)";
-        target.lineWidth = Math.max(0.6, r * 0.01);
+        target.strokeStyle = "rgba(115, 50, 6, 0.16)";
+        target.lineWidth = Math.max(0.75, r * 0.011);
         target.beginPath();
         target.moveTo(discR * 0.78, -pWid * 0.12);
         target.quadraticCurveTo(pLen * 0.55, -pWid * 0.16, pLen * 0.86, curl * 0.7);
@@ -785,14 +785,15 @@ export function createBouquetRenderer(initialReducedMotion: boolean): BouquetRen
     target.fillStyle = discGrad;
     target.fill();
 
-    const seedCount = Math.floor(170 + spec.radius * 950);
+    // Scale floret count to physical disc area so small mobile blooms stay crisp without moire.
+    const seedCount = Math.max(72, Math.min(280, Math.round(discR * discR * 0.42)));
     for (let i = 1; i <= seedCount; i++) {
       const frac = i / seedCount;
-      const sr = Math.sqrt(frac) * (discR * 0.94);
+      const sr = Math.sqrt(frac) * (discR * 0.92);
       const theta = i * GOLDEN_ANGLE + spec.rotOffset;
       const sx = Math.cos(theta) * sr;
       const sy = Math.sin(theta) * sr;
-      const dotR = Math.max(0.85, discR * (0.036 + frac * 0.028));
+      const dotR = Math.max(1.0, discR * (0.042 + frac * 0.026));
 
       if (frac > 0.8) {
         target.fillStyle = `rgba(248, 189, 72, ${0.52 + (frac - 0.8) * 1.8})`;
@@ -1085,18 +1086,22 @@ export function createBouquetRenderer(initialReducedMotion: boolean): BouquetRen
     const { unit, cx, cy } = getMetrics();
     if (width < 2 || height < 2) return;
 
+    // Supersample rotated/squashed bloom & bow sprites so petals stay razor-sharp on mobile.
+    const spriteScale = cardMode ? 2 : Math.min(4, Math.max(dpr * 1.5, 3));
+
     for (const spec of BLOOMS) {
       const r = spec.radius * unit;
       const size = Math.ceil(r * 3.1);
       const off = document.createElement("canvas");
-      off.width = Math.max(1, Math.ceil(size * dpr));
-      off.height = Math.max(1, Math.ceil(size * dpr));
+      off.width = Math.max(1, Math.round(size * spriteScale));
+      off.height = Math.max(1, Math.round(size * spriteScale));
       const offCtx = off.getContext("2d");
       if (offCtx) {
-        offCtx.scale(dpr, dpr);
+        const sx = off.width / size;
+        const sy = off.height / size;
+        offCtx.setTransform(sx, 0, 0, sy, off.width / 2, off.height / 2);
         offCtx.imageSmoothingEnabled = true;
         offCtx.imageSmoothingQuality = "high";
-        offCtx.translate(size / 2, size / 2);
         paintSunflowerHead(offCtx, spec, r);
         headCache.set(spec.id, { canvas: off, size });
       }
@@ -1105,14 +1110,15 @@ export function createBouquetRenderer(initialReducedMotion: boolean): BouquetRen
     const bowS = unit * 0.135;
     const bowSize = Math.ceil(bowS * 2.8);
     const bowOff = document.createElement("canvas");
-    bowOff.width = Math.max(1, Math.ceil(bowSize * dpr));
-    bowOff.height = Math.max(1, Math.ceil(bowSize * dpr));
+    bowOff.width = Math.max(1, Math.round(bowSize * spriteScale));
+    bowOff.height = Math.max(1, Math.round(bowSize * spriteScale));
     const bowCtx = bowOff.getContext("2d");
     if (bowCtx) {
-      bowCtx.scale(dpr, dpr);
+      const sx = bowOff.width / bowSize;
+      const sy = bowOff.height / bowSize;
+      bowCtx.setTransform(sx, 0, 0, sy, bowOff.width / 2, bowOff.height / 2);
       bowCtx.imageSmoothingEnabled = true;
       bowCtx.imageSmoothingQuality = "high";
-      bowCtx.translate(bowSize / 2, bowSize / 2);
       paintBowBody(bowCtx, bowS);
       bowBodyCache = { canvas: bowOff, size: bowSize };
     }
@@ -1161,7 +1167,10 @@ export function createBouquetRenderer(initialReducedMotion: boolean): BouquetRen
     } = opts;
 
     ctx.save();
-    ctx.scale(dpr, dpr);
+    // Match the exact backing-store pixel ratio to avoid subpixel stretch/blur on mobile.
+    const scaleX = width > 0 ? ctx.canvas.width / width : dpr;
+    const scaleY = height > 0 ? ctx.canvas.height / height : dpr;
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     if (clear) {

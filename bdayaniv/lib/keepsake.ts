@@ -41,7 +41,8 @@ export function computeFadeVolume(
 export function computeBouquetDpr(width: number, devicePixelRatio: number): number {
   const safeDpr =
     Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
-  return Math.min(safeDpr, width < 640 ? 2.5 : 2.25);
+  // Preserve native mobile DPR up to 3x so 3x phone screens avoid fractional GPU upscaling.
+  return Math.min(safeDpr, width < 640 ? 3 : 2);
 }
 
 export function computeBouquetMetrics(
