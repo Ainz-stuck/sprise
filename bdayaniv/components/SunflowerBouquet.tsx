@@ -1497,7 +1497,7 @@ export default function SunflowerBouquet({ started }: SunflowerBouquetProps) {
         <button
           type="button"
           onClick={() => setPausedOverride(!isPaused)}
-          className="pressable hover-subtle absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 lg:top-auto lg:bottom-4 lg:left-4 z-10 inline-flex items-center gap-2 rounded-full border border-[#2C3026] bg-[#171B15]/85 px-3.5 py-2 lg:py-1.5 text-xs font-medium text-[#A9A292] backdrop-blur-sm"
+          className="pressable hover-subtle absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 lg:top-4 lg:left-4 z-10 inline-flex items-center gap-2 rounded-full border border-[#2C3026] bg-[#171B15]/85 px-3.5 py-2 lg:py-1.5 text-xs font-medium text-[#A9A292] backdrop-blur-sm"
         >
           <span
             aria-hidden="true"

@@ -132,7 +132,7 @@ const MusicPlayer = forwardRef<MusicPlayerHandle, MusicPlayerProps>(
         {visible && (
           <aside
             aria-label="Background music"
-            className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-30 flex items-center gap-2.5 sm:gap-3 rounded-full border border-[#2C3026] bg-[#171B15]/95 px-3 py-1.5 sm:px-4 sm:py-2 shadow-lg backdrop-blur-sm"
+            className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] lg:left-4 lg:right-auto z-30 flex items-center gap-2.5 sm:gap-3 rounded-full border border-[#2C3026] bg-[#171B15]/95 px-3 py-1.5 sm:px-4 sm:py-2 shadow-lg backdrop-blur-sm"
           >
             <div
               aria-hidden="true"

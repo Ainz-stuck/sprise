@@ -110,8 +110,12 @@ export default function GiftExperience({ letter }: GiftExperienceProps) {
 
               {/* Embossed amber wax seal medallion resting at the flap point */}
               <div className="absolute left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2">
-                <span className="wax-seal pressable flex h-[62px] w-[62px] items-center justify-center rounded-full">
-                  <span className="flex h-[48px] w-[48px] items-center justify-center rounded-full border border-[#F8D394]/40 font-display text-2xl font-medium text-[#FFF2D4]">
+                <span className="wax-seal pressable flex h-[66px] w-[66px] items-center justify-center rounded-full">
+                  <span
+                    className={`flex h-[52px] w-[52px] items-center justify-center rounded-full border border-[#F8D394]/40 font-display font-medium whitespace-nowrap text-[#FFF2D4] ${
+                      letter.monogram.length > 2 ? "text-[13px] tracking-[-0.03em]" : "text-2xl"
+                    }`}
+                  >
                     {letter.monogram}
                   </span>
                 </span>

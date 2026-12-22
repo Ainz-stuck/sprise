@@ -26,94 +26,95 @@ export default function ScrollableMessage({
           className="pointer-events-none absolute inset-2.5 sm:inset-3.5 z-20 rounded-[2px] border border-[#D6C8B0]/85"
         />
 
-        <header className="relative z-10 flex items-start justify-between gap-4 border-b border-[#D6C8B0] px-7 pt-9 pb-5 sm:px-11 sm:pt-10 sm:pb-6 lg:px-12">
-          <div className="min-w-0">
+        <header className="relative z-10 border-b border-[#D6C8B0] px-7 pt-8 pb-5 sm:px-11 sm:pt-9 sm:pb-6 lg:px-12">
+          <div className="flex items-center justify-between gap-3">
             <p
               data-visible={revealed}
               className="reveal-line reveal-delay-1 text-sm text-[#6C5842]"
             >
               {letter.dateLabel}
             </p>
-            <h1
-              ref={headingRef}
-              tabIndex={-1}
+
+            {/* Vintage sepia postmark date stamp */}
+            <div
+              aria-hidden="true"
               data-visible={revealed}
-              className="reveal-line reveal-delay-2 font-display mt-1.5 text-[27px] sm:text-[34px] font-normal tracking-[-0.02em] leading-[1.12] text-[#241B12] focus:outline-none"
+              className="reveal-line reveal-delay-2 shrink-0 -rotate-6 select-none text-[#6C5842]/75"
             >
-              {letter.headline}
-            </h1>
+              <svg viewBox="0 0 112 72" className="h-[48px] w-[76px] sm:h-[58px] sm:w-[90px]">
+                {/* Wavy postal cancellation lines */}
+                <path
+                  d="M62 20 Q74 15 86 20 T108 20 M64 31 Q76 26 88 31 T110 31 M62 42 Q74 37 86 42 T108 42"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.15"
+                  strokeLinecap="round"
+                />
+                {/* Circular postmark ring */}
+                <circle cx="36" cy="36" r="28" fill="none" stroke="currentColor" strokeWidth="1.35" />
+                <circle
+                  cx="36"
+                  cy="36"
+                  r="22.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="0.85"
+                  strokeDasharray="2 2.2"
+                />
+                <line x1="16" y1="29" x2="56" y2="29" stroke="currentColor" strokeWidth="0.85" />
+                <line x1="16" y1="43" x2="56" y2="43" stroke="currentColor" strokeWidth="0.85" />
+                <text
+                  x="36"
+                  y="25.5"
+                  textAnchor="middle"
+                  fill="currentColor"
+                  fontSize="4.6"
+                  letterSpacing="0.35"
+                  fontFamily="serif"
+                >
+                  KEEPSAKE
+                </text>
+                <text
+                  x="36"
+                  y="39"
+                  textAnchor="middle"
+                  fill="currentColor"
+                  fontSize="9"
+                  fontWeight="600"
+                  fontFamily="serif"
+                >
+                  {letter.postmark}
+                </text>
+                <text
+                  x="36"
+                  y="50.5"
+                  textAnchor="middle"
+                  fill="currentColor"
+                  fontSize="5.4"
+                  letterSpacing="0.2"
+                  fontFamily="serif"
+                >
+                  {letter.monogram}
+                </text>
+              </svg>
+            </div>
           </div>
 
-          {/* Vintage sepia postmark date stamp */}
-          <div
-            aria-hidden="true"
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
             data-visible={revealed}
-            className="reveal-line reveal-delay-2 shrink-0 -rotate-6 select-none pt-0.5 text-[#6C5842]/75"
+            className="reveal-line reveal-delay-2 font-display mt-2 text-[26px] sm:text-[32px] font-normal tracking-[-0.02em] leading-[1.14] text-[#241B12] focus:outline-none"
           >
-            <svg viewBox="0 0 112 72" className="h-[54px] w-[84px] sm:h-[62px] sm:w-[96px]">
-              {/* Wavy postal cancellation lines */}
-              <path
-                d="M62 20 Q74 15 86 20 T108 20 M64 31 Q76 26 88 31 T110 31 M62 42 Q74 37 86 42 T108 42"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.15"
-                strokeLinecap="round"
-              />
-              {/* Circular postmark ring */}
-              <circle cx="36" cy="36" r="28" fill="none" stroke="currentColor" strokeWidth="1.35" />
-              <circle
-                cx="36"
-                cy="36"
-                r="22.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="0.85"
-                strokeDasharray="2 2.2"
-              />
-              <line x1="14" y1="29" x2="58" y2="29" stroke="currentColor" strokeWidth="0.85" />
-              <line x1="14" y1="43" x2="58" y2="43" stroke="currentColor" strokeWidth="0.85" />
-              <text
-                x="36"
-                y="24"
-                textAnchor="middle"
-                fill="currentColor"
-                fontSize="7.2"
-                letterSpacing="1.2"
-                fontFamily="serif"
-              >
-                KEEPSAKE
-              </text>
-              <text
-                x="36"
-                y="38.5"
-                textAnchor="middle"
-                fill="currentColor"
-                fontSize="9.5"
-                fontWeight="600"
-                fontFamily="serif"
-              >
-                {letter.postmark}
-              </text>
-              <text
-                x="36"
-                y="53"
-                textAnchor="middle"
-                fill="currentColor"
-                fontSize="7"
-                letterSpacing="1"
-                fontFamily="serif"
-              >
-                {letter.monogram}
-              </text>
-            </svg>
-          </div>
+            {letter.headline}
+          </h1>
         </header>
 
         <div
           tabIndex={0}
           aria-label={`Personal letter for ${letter.recipient}`}
           data-visible={revealed}
-          className="reveal-line reveal-delay-3 letter-scroll relative z-10 flex-1 min-h-0 px-7 py-7 sm:px-11 lg:px-12 lg:py-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-24"
+          className="reveal-line reveal-delay-3 letter-scroll relative z-10 flex-1 min-h-0 px-7 py-7 sm:px-11 lg:px-12 lg:py-8 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-10"
         >
           <div className="max-w-[54ch] space-y-5 text-[15.5px] sm:text-[16px] leading-[1.84] text-[#241B12]/90">
             <p className="font-display text-xl sm:text-[22px] text-[#9A4E10] leading-snug">
@@ -151,9 +152,13 @@ export default function ScrollableMessage({
               {/* Small embossed amber wax seal medallion */}
               <div
                 aria-hidden="true"
-                className="wax-seal flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+                className="wax-seal flex h-12 w-12 shrink-0 items-center justify-center rounded-full"
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#F8D394]/40 font-display text-sm font-medium text-[#FFF2D4]">
+                <span
+                  className={`flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[#F8D394]/40 font-display font-medium whitespace-nowrap text-[#FFF2D4] ${
+                    letter.monogram.length > 2 ? "text-[9.5px] tracking-[-0.04em]" : "text-sm"
+                  }`}
+                >
                   {letter.monogram}
                 </span>
               </div>

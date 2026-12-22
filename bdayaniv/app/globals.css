@@ -2,7 +2,6 @@
 
 :root {
   --ground: #0e130f;
-  --surface-paper: #171b15;
   --ink-primary: #f3ece0;
   --sun-gold: #f4ba3b;
   --sun-amber: #c97a1a;
@@ -108,10 +107,6 @@ body {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .hover-gold:hover {
-    background-color: #f8c857;
-  }
-
   .hover-subtle:hover {
     background-color: rgb(243 236 224 / 0.08);
     border-color: rgb(244 186 59 / 0.4);
