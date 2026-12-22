@@ -29,7 +29,7 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: "For Marielle — Happy Birthday & Anniversary",
+  title: "For Marielle — Happy Birthday & Monthsary",
   description:
     "A twilight sunflower bouquet and birthday & anniversary letter for Marielle.",
 };
