@@ -1,6 +1,8 @@
 export interface KeepsakeLetter {
   recipient: string;
+  monogram: string;
   occasion: string;
+  postmark: string;
   headline: string;
   dateLabel: string;
   salutation: string;
@@ -12,7 +14,9 @@ export interface KeepsakeLetter {
 // Edit the copy below to personalize Marielle's letter.
 export const LETTER: KeepsakeLetter = {
   recipient: "Marielle",
+  monogram: "M",
   occasion: "Birthday & anniversary",
+  postmark: "Dec 22",
   headline: "Happy birthday & happy anniversary",
   dateLabel: "For Marielle",
   salutation: "Dearest Marielle,",

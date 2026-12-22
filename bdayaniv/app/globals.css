@@ -6,6 +6,11 @@
   --ink-primary: #f3ece0;
   --sun-gold: #f4ba3b;
   --sun-amber: #c97a1a;
+  --paper-cream: #f4ede0;
+  --paper-rule: #d6c8b0;
+  --paper-ink: #241b12;
+  --paper-muted: #6c5842;
+  --paper-ochre: #9a4e10;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
@@ -13,6 +18,7 @@
 @theme inline {
   --font-display: var(--font-display);
   --font-sans: var(--font-sans);
+  --font-script: var(--font-script);
 }
 
 body {
@@ -23,6 +29,63 @@ body {
 
 .font-display {
   font-family: var(--font-display), Georgia, serif;
+}
+
+.font-script {
+  font-family: var(--font-script), Georgia, cursive;
+}
+
+/* Tactile cotton & kraft paper grain (inline SVG noise, zero network cost) */
+.paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  opacity: 0.048;
+  pointer-events: none;
+}
+
+/* Editorial drop cap for the opening paragraph */
+.drop-cap::first-letter {
+  font-family: var(--font-display), Georgia, serif;
+  float: left;
+  font-size: 3.1rem;
+  line-height: 0.84;
+  padding-right: 0.48rem;
+  padding-top: 0.2rem;
+  color: var(--paper-ochre);
+  font-weight: 500;
+}
+
+/* Embossed amber wax seal medallion */
+.wax-seal {
+  background: radial-gradient(
+    circle at 34% 28%,
+    #e49a3f 0%,
+    #c06619 42%,
+    #8d3f0c 82%,
+    #662a06 100%
+  );
+  box-shadow:
+    0 6px 18px rgb(12 7 3 / 0.42),
+    inset 0 1px 2px rgb(255 232 186 / 0.5),
+    inset 0 -2px 5px rgb(68 26 4 / 0.62);
+}
+
+.envelope-flap {
+  transform: translateY(0);
+  transition: transform 420ms var(--ease-out);
+}
+
+.keepsake-curtain[data-opened="true"] .envelope-flap {
+  transform: translateY(-10px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .envelope-trigger:hover .wax-seal {
+    transform: scale(1.06);
+  }
+}
+
+.envelope-trigger:active .wax-seal {
+  transform: scale(0.94);
 }
 
 :focus-visible {
@@ -73,7 +136,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .keepsake-curtain[data-opened="true"] {
+  .keepsake-curtain[data-opened="true"],
+  .keepsake-curtain[data-opened="true"] .envelope-flap {
     transform: none;
   }
 }
@@ -111,10 +175,10 @@ body {
   }
 }
 
-/* Desktop internal letter scroller: standard scrollbar-color + scroll shadows (Modern Web Guidance) */
+/* Desktop internal letter scroller: standard scrollbar-color + scroll shadows on cotton cream */
 @media (min-width: 1024px) {
   .letter-scroll {
-    --scrollbar-thumb: var(--sun-amber);
+    --scrollbar-thumb: var(--paper-ochre);
     --scrollbar-track: transparent;
     overflow-y: auto;
     scrollbar-width: thin;
@@ -156,13 +220,13 @@ body {
   .letter-scroll::before {
     inset-block-start: 0;
     margin-block-end: -1.5rem;
-    background: linear-gradient(to bottom, var(--surface-paper), transparent);
+    background: linear-gradient(to bottom, var(--paper-cream), transparent);
   }
 
   .letter-scroll::after {
     inset-block-end: 0;
     margin-block-start: -1.5rem;
-    background: linear-gradient(to top, var(--surface-paper), transparent);
+    background: linear-gradient(to top, var(--paper-cream), transparent);
   }
 
   @container scroll-state(scrollable: block-start) {
@@ -197,11 +261,11 @@ body {
   @supports not ((container-type: scroll-state) or (animation-timeline: scroll())) {
     .letter-scroll {
       background:
-        linear-gradient(var(--surface-paper) 30%, transparent) top / 100% 2.5rem no-repeat local,
-        linear-gradient(transparent, var(--surface-paper) 70%) bottom / 100% 2.5rem no-repeat local,
-        linear-gradient(to bottom, rgb(14 19 15 / 0.55), transparent) top / 100% 1.25rem no-repeat,
-        linear-gradient(to top, rgb(14 19 15 / 0.55), transparent) bottom / 100% 1.25rem no-repeat,
-        var(--surface-paper);
+        linear-gradient(var(--paper-cream) 30%, transparent) top / 100% 2.5rem no-repeat local,
+        linear-gradient(transparent, var(--paper-cream) 70%) bottom / 100% 2.5rem no-repeat local,
+        linear-gradient(to bottom, rgb(36 27 18 / 0.14), transparent) top / 100% 1.25rem no-repeat,
+        linear-gradient(to top, rgb(36 27 18 / 0.14), transparent) bottom / 100% 1.25rem no-repeat,
+        var(--paper-cream);
     }
   }
 }
