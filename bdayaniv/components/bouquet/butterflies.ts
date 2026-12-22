@@ -365,7 +365,7 @@ export function inviteButterflyTo(
 }
 
 // Pre-rendered wing-pair sprites (Monarch/Swallowtail x up/downstroke) avoid 16 gradient allocations per frame.
-const WING_SPRITE_BASE = 48;
+const WING_SPRITE_BASE = 72;
 const WING_LEFT_PAD = 0.08;
 const WING_TOP_PAD = 1.02;
 const WING_WIDTH_MUL = 1.26;

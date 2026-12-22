@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  computeBouquetDpr,
+  computeBouquetMetrics,
   computeFadeVolume,
   isValidUnlockPin,
   nextPinInput,
@@ -35,4 +37,21 @@ test("computeFadeVolume clamps strictly to [0, 1]", () => {
   assert.equal(computeFadeVolume(5000, 1000, 2000, 1.5), 1);
   assert.equal(computeFadeVolume(Number.NaN, 1000, 2000, 0.65), 0);
   assert.equal(computeFadeVolume(2000, 1000, 0, 0.65), 0);
+});
+
+test("computeBouquetDpr and computeBouquetMetrics optimize mobile HD and 4:5 export framing", () => {
+  assert.equal(computeBouquetDpr(390, 3), 2.5);
+  assert.equal(computeBouquetDpr(1280, 3), 2.25);
+  assert.equal(computeBouquetDpr(390, 1.5), 1.5);
+  assert.equal(computeBouquetDpr(390, Number.NaN), 1);
+
+  const mobile = computeBouquetMetrics(390, 480);
+  assert.equal(Math.round(mobile.unit), Math.round(390 * 1.02));
+  assert.equal(mobile.cx, 195);
+  assert.equal(mobile.cy, 480 * 0.52);
+
+  const card = computeBouquetMetrics(1440, 1800, true);
+  assert.equal(Math.round(card.unit), Math.round(1440 * 0.96));
+  assert.equal(card.cx, 720);
+  assert.equal(card.cy, 1800 * 0.475);
 });

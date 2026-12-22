@@ -37,3 +37,23 @@ export function computeFadeVolume(
   const progress = Math.max(0, Math.min(1, (now - start) / durationMs));
   return Math.max(0, Math.min(1, progress * targetVolume));
 }
+
+export function computeBouquetDpr(width: number, devicePixelRatio: number): number {
+  const safeDpr =
+    Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  return Math.min(safeDpr, width < 640 ? 2.5 : 2.25);
+}
+
+export function computeBouquetMetrics(
+  width: number,
+  height: number,
+  cardMode = false
+): { unit: number; cx: number; cy: number } {
+  if (cardMode) {
+    const unit = Math.min(width * 0.96, height * 0.84);
+    return { unit, cx: width * 0.5, cy: height * 0.475 };
+  }
+  const mobile = width < 640;
+  const unit = Math.min(width * (mobile ? 1.02 : 0.92), height * (mobile ? 0.94 : 0.92));
+  return { unit, cx: width * 0.5, cy: height * 0.52 };
+}
