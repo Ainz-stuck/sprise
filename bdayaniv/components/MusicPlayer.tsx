@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { computeFadeVolume } from "@/lib/keepsake";
 
 export interface MusicPlayerHandle {
   startWithFade: () => void;
@@ -12,19 +13,6 @@ interface MusicPlayerProps {
 
 const TARGET_VOLUME = 0.65;
 const FADE_DURATION_MS = 2000;
-
-export function computeFadeVolume(
-  now: number,
-  start: number,
-  durationMs: number,
-  targetVolume: number
-): number {
-  if (!Number.isFinite(now) || !Number.isFinite(start) || durationMs <= 0) {
-    return 0;
-  }
-  const progress = Math.max(0, Math.min(1, (now - start) / durationMs));
-  return Math.max(0, Math.min(1, progress * targetVolume));
-}
 
 const MusicPlayer = forwardRef<MusicPlayerHandle, MusicPlayerProps>(
   function MusicPlayer({ visible }, ref) {

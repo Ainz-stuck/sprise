@@ -2,23 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { KeepsakeLetter } from "@/lib/letter";
+import { isValidUnlockPin, nextPinInput } from "@/lib/keepsake";
 import SunflowerBouquet from "@/components/SunflowerBouquet";
 import ScrollableMessage from "@/components/ScrollableMessage";
 import MusicPlayer, { type MusicPlayerHandle } from "@/components/MusicPlayer";
 
 interface GiftExperienceProps {
   letter: KeepsakeLetter;
-}
-
-// Romantic keepsake lock date: October 25, 2024 (MMDDYY)
-const UNLOCK_PIN = "102524";
-
-export function normalizePin(raw: string): string {
-  return raw.replace(/\D/g, "").slice(0, 6);
-}
-
-export function isValidUnlockPin(raw: string): boolean {
-  return normalizePin(raw) === UNLOCK_PIN;
 }
 
 const PIN_GROUPS: Array<{ label: string; indices: [number, number] }> = [
@@ -80,7 +70,7 @@ export default function GiftExperience({ letter }: GiftExperienceProps) {
       clearTimerRef.current = null;
     }
 
-    const next = normalizePin(rawValue);
+    const next = nextPinInput(pin, rawValue);
     setPin(next);
     if (errorMsg) setErrorMsg("");
     if (isShaking) setIsShaking(false);
@@ -136,7 +126,11 @@ export default function GiftExperience({ letter }: GiftExperienceProps) {
         />
 
         <div className="relative z-10 flex w-full max-w-[390px] flex-col items-center">
-          <div className="envelope-trigger relative w-full rounded-[6px] border border-[#4D3B2A] bg-gradient-to-b from-[#33271D] to-[#231B14] text-left shadow-[0_28px_70px_rgba(0,0,0,0.65)] overflow-hidden">
+          <div
+            className={`${
+              pinPromptOpen ? "" : "envelope-trigger "
+            }relative w-full rounded-[6px] border border-[#4D3B2A] bg-gradient-to-b from-[#33271D] to-[#231B14] text-left shadow-[0_28px_70px_rgba(0,0,0,0.65)] overflow-hidden`}
+          >
             <span aria-hidden="true" className="paper-grain absolute inset-0" />
 
             {/* Folded envelope geometric seams */}

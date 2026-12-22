@@ -25,5 +25,5 @@ export const LETTER: KeepsakeLetter = {
     "Here is to another year of you, your laugh, and all the little things that make you who you are—and to all the months and years ahead, until we no longer have to do this from a distance. Take your time, let the song play, and know how deeply you are loved today and every day after.",
   ],
   closing: "Always yours,",
-  signature: "With all my love",
+  signature: "Andrei",
 };
