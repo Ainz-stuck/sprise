@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { Caveat, Fraunces, Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -11,6 +11,13 @@ export const viewport: Viewport = {
 
 const fraunces = Fraunces({
   variable: "--font-display",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const newsreader = Newsreader({
+  variable: "--font-serif",
+  style: ["normal", "italic"],
   subsets: ["latin"],
   display: "swap",
 });
@@ -38,7 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${fraunces.variable} ${plusJakartaSans.variable} ${caveat.variable} h-full antialiased`}
+      className={`${fraunces.variable} ${newsreader.variable} ${plusJakartaSans.variable} ${caveat.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#0E130F] text-[#F3ECE0] font-sans selection:bg-[#F4BA3B]/30 selection:text-[#F3ECE0]">
         {children}

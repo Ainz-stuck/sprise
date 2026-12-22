@@ -16,6 +16,7 @@
 
 @theme inline {
   --font-display: var(--font-display);
+  --font-serif: var(--font-serif);
   --font-sans: var(--font-sans);
   --font-script: var(--font-script);
 }
@@ -30,6 +31,11 @@ body {
   font-family: var(--font-display), Georgia, serif;
 }
 
+.font-serif-letter {
+  font-family: var(--font-serif), Georgia, serif;
+  font-optical-sizing: auto;
+}
+
 .font-script {
   font-family: var(--font-script), Georgia, cursive;
 }
@@ -37,22 +43,22 @@ body {
 /* Tactile cotton & kraft paper grain (inline SVG noise, zero network cost) */
 .paper-grain {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  opacity: 0.048;
+  opacity: 0.042;
   pointer-events: none;
 }
 
-/* Classic stationery ruled lines locked to exact 2rem line-height */
-.stationery-ruled {
-  --letter-leading: 2rem;
-  line-height: var(--letter-leading);
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent calc(var(--letter-leading) - 1px),
-    rgb(186 168 142 / 0.34) calc(var(--letter-leading) - 1px),
-    rgb(186 168 142 / 0.34) var(--letter-leading)
+/* Warm ivory-to-parchment bespoke cotton stationery depth */
+.letter-sheet {
+  background: radial-gradient(
+    ellipse at 50% 24%,
+    #faf5eb 0%,
+    #f4ede0 58%,
+    #eadec8 100%
   );
-  background-position: 0 0.22rem;
+  box-shadow:
+    0 28px 70px rgb(0 0 0 / 0.56),
+    inset 0 1px 0 rgb(255 253 248 / 0.85),
+    inset 0 0 0 1px rgb(198 180 152 / 0.45);
 }
 
 /* Embossed amber wax seal medallion */
