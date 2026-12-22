@@ -170,6 +170,17 @@ export async function exportBouquetGif(
     const gif = GIFEncoder();
     const dt = 1 / GIF_FPS;
 
+    // Pre-bake the static vignette, gold corner frame, and footer once for all 45 frames.
+    const overlayCanvas = document.createElement("canvas");
+    overlayCanvas.width = GIF_WIDTH;
+    overlayCanvas.height = GIF_HEIGHT;
+    const overlayCtx = overlayCanvas.getContext("2d");
+    if (overlayCtx) {
+      drawKeepsakeCardOverlay(overlayCtx, GIF_WIDTH, GIF_HEIGHT, recipient, displayFont);
+    }
+
+    let globalPalette: number[][] | null = null;
+
     for (let i = 0; i < GIF_FRAMES; i++) {
       if (i > 0) {
         elapsed += dt;
@@ -184,16 +195,25 @@ export async function exportBouquetGif(
         isStaticButterflies: false,
         clear: false,
       });
-      drawKeepsakeCardOverlay(ctx, GIF_WIDTH, GIF_HEIGHT, recipient, displayFont);
+      if (overlayCtx) {
+        ctx.drawImage(overlayCanvas, 0, 0);
+      } else {
+        drawKeepsakeCardOverlay(ctx, GIF_WIDTH, GIF_HEIGHT, recipient, displayFont);
+      }
 
       const { data } = ctx.getImageData(0, 0, GIF_WIDTH, GIF_HEIGHT);
-      const palette = quantize(data, 256, { format: "rgb565" });
-      const index = applyPalette(data, palette, "rgb565");
-      gif.writeFrame(index, GIF_WIDTH, GIF_HEIGHT, {
-        palette,
-        delay: GIF_DELAY_MS,
-        repeat: i === 0 ? 0 : undefined,
-      });
+      if (globalPalette === null) {
+        globalPalette = quantize(data, 256, { format: "rgb565" });
+      }
+      const index = applyPalette(data, globalPalette, "rgb565");
+      gif.writeFrame(
+        index,
+        GIF_WIDTH,
+        GIF_HEIGHT,
+        i === 0
+          ? { palette: globalPalette, delay: GIF_DELAY_MS, repeat: 0 }
+          : { delay: GIF_DELAY_MS }
+      );
 
       onProgress?.(Math.round(((i + 1) / GIF_FRAMES) * 100));
 
@@ -216,7 +236,8 @@ export type DeliverResult = "shared" | "downloaded" | "cancelled" | "needs-gestu
 export async function deliverKeepsakeFile(
   blob: Blob,
   filename: string,
-  title: string
+  title: string,
+  fallbackOnNotAllowed = false
 ): Promise<DeliverResult> {
   const isTouchDevice = !window.matchMedia("(hover: hover) and (pointer: fine)").matches;
   const file = new File([blob], filename, { type: blob.type });
@@ -234,8 +255,12 @@ export async function deliverKeepsakeFile(
       if (err instanceof DOMException && err.name === "AbortError") {
         return "cancelled";
       }
-      if (err instanceof DOMException && err.name === "NotAllowedError") {
-        // iOS Safari expires transient activation after async GIF encoding; prompt one tap.
+      if (
+        err instanceof DOMException &&
+        err.name === "NotAllowedError" &&
+        !fallbackOnNotAllowed
+      ) {
+        // iOS Safari can expire transient activation after async export; prompt one tap.
         return "needs-gesture";
       }
     }

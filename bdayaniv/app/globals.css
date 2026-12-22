@@ -415,6 +415,12 @@ body {
   }
 }
 
+@supports not selector(:popover-open) {
+  .save-popover:not([data-open="true"]) {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .save-popover {
     opacity: 0;

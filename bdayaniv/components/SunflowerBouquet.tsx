@@ -34,7 +34,7 @@ type SaveState =
   | { kind: "idle" }
   | { kind: "png" }
   | { kind: "gif"; percent: number }
-  | { kind: "ready-gif"; blob: Blob; filename: string }
+  | { kind: "ready"; blob: Blob; filename: string; format: "PNG" | "GIF" }
   | { kind: "saved" }
   | { kind: "error" };
 
@@ -52,6 +52,7 @@ export default function SunflowerBouquet({ started, recipient }: SunflowerBouque
   );
   const [pausedOverride, setPausedOverride] = useState<boolean | null>(null);
   const [saveState, setSaveState] = useState<SaveState>({ kind: "idle" });
+  const [fallbackOpen, setFallbackOpen] = useState(false);
   const isPaused = pausedOverride ?? prefersReducedMotion;
 
   const startedRef = useRef(started);
@@ -272,10 +273,15 @@ export default function SunflowerBouquet({ started, recipient }: SunflowerBouque
     };
   }, []);
 
-  const flashStatus = (next: SaveState) => {
+  const clearStatusTimer = () => {
     if (statusTimerRef.current !== null) {
       window.clearTimeout(statusTimerRef.current);
+      statusTimerRef.current = null;
     }
+  };
+
+  const flashStatus = (next: SaveState) => {
+    clearStatusTimer();
     setSaveState(next);
     statusTimerRef.current = window.setTimeout(() => {
       setSaveState({ kind: "idle" });
@@ -283,73 +289,7 @@ export default function SunflowerBouquet({ started, recipient }: SunflowerBouque
     }, 2200);
   };
 
-  const closeSavePopover = () => {
-    const el = savePopoverRef.current;
-    if (el && "hidePopover" in el && el.matches(":popover-open")) {
-      el.hidePopover();
-    }
-  };
-
-  const slug = recipient.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "keepsake";
-
-  const handleSavePng = async () => {
-    closeSavePopover();
-    setSaveState({ kind: "png" });
-    try {
-      const blob = await exportBouquetPng(recipient);
-      const outcome = await deliverKeepsakeFile(
-        blob,
-        `for-${slug}-bouquet.png`,
-        `For ${recipient}`
-      );
-      if (outcome === "cancelled") {
-        setSaveState({ kind: "idle" });
-      } else {
-        flashStatus({ kind: "saved" });
-      }
-    } catch {
-      flashStatus({ kind: "error" });
-    }
-  };
-
-  const handleSaveGif = async () => {
-    closeSavePopover();
-    setSaveState({ kind: "gif", percent: 0 });
-    try {
-      const blob = await exportBouquetGif(recipient, (percent) => {
-        setSaveState({ kind: "gif", percent });
-      });
-      const filename = `for-${slug}-bouquet.gif`;
-      const outcome = await deliverKeepsakeFile(blob, filename, `For ${recipient}`);
-      if (outcome === "needs-gesture") {
-        setSaveState({ kind: "ready-gif", blob, filename });
-      } else if (outcome === "cancelled") {
-        setSaveState({ kind: "idle" });
-      } else {
-        flashStatus({ kind: "saved" });
-      }
-    } catch {
-      flashStatus({ kind: "error" });
-    }
-  };
-
-  const handleShareReadyGif = async () => {
-    if (saveState.kind !== "ready-gif") return;
-    const { blob, filename } = saveState;
-    try {
-      const outcome = await deliverKeepsakeFile(blob, filename, `For ${recipient}`);
-      if (outcome === "cancelled") {
-        setSaveState({ kind: "idle" });
-      } else {
-        flashStatus({ kind: "saved" });
-      }
-    } catch {
-      flashStatus({ kind: "error" });
-    }
-  };
-
-  const handlePopoverToggle = (e: React.ToggleEvent<HTMLDivElement>) => {
-    if (e.newState !== "open" || CSS.supports("position-area: block-end")) return;
+  const positionSavePopoverFallback = () => {
     const btn = saveButtonRef.current;
     const pop = savePopoverRef.current;
     if (!btn || !pop) return;
@@ -358,7 +298,90 @@ export default function SunflowerBouquet({ started, recipient }: SunflowerBouque
     pop.style.left = `${Math.max(12, Math.round(rect.right - pop.offsetWidth))}px`;
   };
 
+  const closeSavePopover = () => {
+    setFallbackOpen(false);
+    const el = savePopoverRef.current;
+    if (el && "hidePopover" in el && el.matches(":popover-open")) {
+      el.hidePopover();
+    }
+  };
+
+  const slug = recipient.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "keepsake";
   const isBusy = saveState.kind === "png" || saveState.kind === "gif";
+
+  const finishDelivery = async (
+    blob: Blob,
+    filename: string,
+    format: "PNG" | "GIF",
+    fallbackOnNotAllowed = false
+  ) => {
+    const outcome = await deliverKeepsakeFile(
+      blob,
+      filename,
+      `For ${recipient}`,
+      fallbackOnNotAllowed
+    );
+    if (outcome === "needs-gesture") {
+      setSaveState({ kind: "ready", blob, filename, format });
+    } else if (outcome === "cancelled") {
+      setSaveState({ kind: "idle" });
+    } else {
+      flashStatus({ kind: "saved" });
+    }
+  };
+
+  const handleSavePng = async () => {
+    if (isBusy) return;
+    clearStatusTimer();
+    closeSavePopover();
+    setSaveState({ kind: "png" });
+    try {
+      const blob = await exportBouquetPng(recipient);
+      await finishDelivery(blob, `for-${slug}-bouquet.png`, "PNG");
+    } catch {
+      flashStatus({ kind: "error" });
+    }
+  };
+
+  const handleSaveGif = async () => {
+    if (isBusy) return;
+    clearStatusTimer();
+    closeSavePopover();
+    setSaveState({ kind: "gif", percent: 0 });
+    try {
+      const blob = await exportBouquetGif(recipient, (percent) => {
+        setSaveState({ kind: "gif", percent });
+      });
+      await finishDelivery(blob, `for-${slug}-bouquet.gif`, "GIF");
+    } catch {
+      flashStatus({ kind: "error" });
+    }
+  };
+
+  const handleShareReady = async () => {
+    if (saveState.kind !== "ready") return;
+    clearStatusTimer();
+    const { blob, filename, format } = saveState;
+    try {
+      await finishDelivery(blob, filename, format, true);
+    } catch {
+      flashStatus({ kind: "error" });
+    }
+  };
+
+  const handleSaveTriggerClick = () => {
+    if ("popover" in HTMLElement.prototype) return;
+    const next = !fallbackOpen;
+    setFallbackOpen(next);
+    if (next) {
+      requestAnimationFrame(positionSavePopoverFallback);
+    }
+  };
+
+  const handlePopoverToggle = (e: React.ToggleEvent<HTMLDivElement>) => {
+    if (e.newState !== "open" || CSS.supports("position-area: block-end")) return;
+    positionSavePopoverFallback();
+  };
 
   return (
     <div
@@ -405,13 +428,13 @@ export default function SunflowerBouquet({ started, recipient }: SunflowerBouque
             {isPaused ? "Play motion" : "Pause motion"}
           </button>
 
-          {saveState.kind === "ready-gif" ? (
+          {saveState.kind === "ready" ? (
             <button
               type="button"
-              onClick={handleShareReadyGif}
+              onClick={handleShareReady}
               className="pressable absolute top-[max(1.25rem,env(safe-area-inset-top))] right-5 sm:top-7 sm:right-7 z-10 inline-flex items-center gap-1.5 rounded-full border border-[#F4BA3B]/55 bg-[#1F241B]/95 px-3.5 py-2 lg:py-1.5 text-xs font-medium text-[#FFF2D4] backdrop-blur-sm"
             >
-              Tap to save GIF
+              Tap to save {saveState.format}
             </button>
           ) : (
             <>
@@ -420,6 +443,7 @@ export default function SunflowerBouquet({ started, recipient }: SunflowerBouque
                 type="button"
                 disabled={isBusy}
                 popoverTarget={savePopoverId}
+                onClick={handleSaveTriggerClick}
                 aria-label="Save bouquet as PNG or GIF"
                 className="pressable hover-subtle absolute top-[max(1.25rem,env(safe-area-inset-top))] right-5 sm:top-7 sm:right-7 z-10 inline-flex items-center gap-1.5 rounded-full border border-[#2C3026] bg-[#171B15]/85 px-3.5 py-2 lg:py-1.5 text-xs font-medium text-[#A9A292] backdrop-blur-sm disabled:opacity-75"
               >
@@ -451,8 +475,9 @@ export default function SunflowerBouquet({ started, recipient }: SunflowerBouque
                 ref={savePopoverRef}
                 id={savePopoverId}
                 popover="auto"
+                data-open={fallbackOpen ? "true" : undefined}
                 onToggle={handlePopoverToggle}
-                className="save-popover rounded-xl border border-[#2C3026] bg-[#171B15]/96 p-1.5 text-[#F3ECE0] shadow-[0_18px_44px_rgba(0,0,0,0.6)] backdrop-blur-md"
+                className="save-popover z-30 rounded-xl border border-[#2C3026] bg-[#171B15]/96 p-1.5 text-[#F3ECE0] shadow-[0_18px_44px_rgba(0,0,0,0.6)] backdrop-blur-md"
               >
                 <div className="flex min-w-[168px] flex-col gap-1">
                   <button
